@@ -1,0 +1,489 @@
+{
+ "rx_fever_gp": {
+  "file": "rx_fever_gp.png",
+  "kind": "prescription",
+  "read": {
+   "document_type": "prescription",
+   "image_quality": "good",
+   "diagnosis_as_written": "c/o fever, body ache x 2 days",
+   "advice_as_written": "Plenty of fluids.",
+   "follow_up_as_written": "Review if fever > 3 days.",
+   "notes": null,
+   "medicines": [
+    {
+     "raw_text": "Tab. Dolo 650 1-1-1 x 3 days after food",
+     "name_as_written": "Dolo 650",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "650",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-1-1",
+     "timing_as_written": "after food",
+     "duration_as_written": "x 3 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Pan 40 1-0-0 before breakfast x 5 days",
+     "name_as_written": "Pan 40",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "40",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-0",
+     "timing_as_written": "before breakfast",
+     "duration_as_written": "x 5 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Allegra 120 0-0-1 x 5 days",
+     "name_as_written": "Allegra 120",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "120",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "0-0-1",
+     "timing_as_written": null,
+     "duration_as_written": "x 5 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    }
+   ]
+  },
+  "expect": {
+   "salts": [
+    [
+     "paracetamol"
+    ],
+    [
+     "pantoprazole"
+    ],
+    [
+     "fexofenadine"
+    ]
+   ]
+  }
+ },
+ "rx_ortho": {
+  "file": "rx_ortho.png",
+  "kind": "prescription",
+  "read": {
+   "document_type": "prescription",
+   "image_quality": "good",
+   "diagnosis_as_written": "c/o knee pain (R)",
+   "advice_as_written": null,
+   "follow_up_as_written": null,
+   "notes": null,
+   "medicines": [
+    {
+     "raw_text": "Tab. Combiflam 1-0-1 after food x 5 days",
+     "name_as_written": "Combiflam",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": null,
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-1",
+     "timing_as_written": "after food",
+     "duration_as_written": "x 5 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Pantocid 40 1-0-0 BBF x 5 days",
+     "name_as_written": "Pantocid 40",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "40",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-0",
+     "timing_as_written": "BBF",
+     "duration_as_written": "x 5 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Gemcal D3 0-1-0 x 30 days",
+     "name_as_written": "Gemcal D3",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": null,
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "0-1-0",
+     "timing_as_written": null,
+     "duration_as_written": "x 30 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    }
+   ]
+  },
+  "expect": {
+   "salts": [
+    [
+     "ibuprofen",
+     "paracetamol"
+    ],
+    [
+     "pantoprazole"
+    ],
+    [
+     "calcium",
+     "cholecalciferol"
+    ]
+   ],
+   "with_previous": "rx_fever_gp",
+   "alerts": [
+    "dup_salt"
+   ]
+  }
+ },
+ "rx_diabetes": {
+  "file": "rx_diabetes.png",
+  "kind": "prescription",
+  "read": {
+   "document_type": "prescription",
+   "image_quality": "good",
+   "diagnosis_as_written": "Dx: T2DM, HTN, Hypothyroid",
+   "advice_as_written": null,
+   "follow_up_as_written": "Review after 1 month with FBS, PPBS, HbA1c",
+   "notes": null,
+   "medicines": [
+    {
+     "raw_text": "Tab. Thyronorm 50mcg 1-0-0 empty stomach cont.",
+     "name_as_written": "Thyronorm 50mcg",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "50mcg",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-0",
+     "timing_as_written": "empty stomach",
+     "duration_as_written": "cont.",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Gemer 1 1-0-1 before food cont.",
+     "name_as_written": "Gemer 1",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "1",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-1",
+     "timing_as_written": "before food",
+     "duration_as_written": "cont.",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Telma 40 1-0-0 cont.",
+     "name_as_written": "Telma 40",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "40",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-0",
+     "timing_as_written": null,
+     "duration_as_written": "cont.",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Aztor 10 0-0-1 HS cont.",
+     "name_as_written": "Aztor 10",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "10",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "0-0-1",
+     "timing_as_written": "HS",
+     "duration_as_written": "cont.",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Ecosprin 75 0-1-0 after lunch cont.",
+     "name_as_written": "Ecosprin 75",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "75",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "0-1-0",
+     "timing_as_written": "after lunch",
+     "duration_as_written": "cont.",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    }
+   ]
+  },
+  "expect": {
+   "salts": [
+    [
+     "levothyroxine"
+    ],
+    [
+     "glimepiride",
+     "metformin"
+    ],
+    [
+     "telmisartan"
+    ],
+    [
+     "atorvastatin"
+    ],
+    [
+     "aspirin"
+    ]
+   ]
+  }
+ },
+ "rx_unclear": {
+  "file": "rx_unclear.png",
+  "kind": "prescription",
+  "read": {
+   "document_type": "prescription",
+   "image_quality": "fair",
+   "diagnosis_as_written": "c/o cough, cold x 4 days",
+   "advice_as_written": null,
+   "follow_up_as_written": null,
+   "notes": "Line 3 medicine name is not readable.",
+   "medicines": [
+    {
+     "raw_text": "Tab. Azithral 500 1-0-0 x 3 days",
+     "name_as_written": "Azithral 500",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "500",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-0",
+     "timing_as_written": null,
+     "duration_as_written": "x 3 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Montair LC 0-0-1 x 10 days",
+     "name_as_written": "Montair LC",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": null,
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "0-0-1",
+     "timing_as_written": null,
+     "duration_as_written": "x 10 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. [unreadable] 1-0-1",
+     "name_as_written": null,
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": null,
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-1",
+     "timing_as_written": null,
+     "duration_as_written": null,
+     "instructions_as_written": null,
+     "unclear_fields": [
+      "name_as_written"
+     ],
+     "legibility": "illegible",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Syp. Ascoril LS 5 ml TDS",
+     "name_as_written": "Ascoril LS",
+     "possible_reading": null,
+     "form": "syrup",
+     "strength_as_written": null,
+     "composition_as_written": null,
+     "dose_as_written": "5 ml",
+     "frequency_as_written": "TDS",
+     "timing_as_written": null,
+     "duration_as_written": null,
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    }
+   ]
+  },
+  "expect": {
+   "unclear_index": 2,
+   "no_duration_index": 3
+  }
+ },
+ "strip_dolo": {
+  "file": "strip_dolo.png",
+  "kind": "medicine_pack",
+  "read": {
+   "document_type": "medicine_pack",
+   "image_quality": "good",
+   "diagnosis_as_written": null,
+   "advice_as_written": null,
+   "follow_up_as_written": null,
+   "notes": null,
+   "medicines": [
+    {
+     "raw_text": "DOLO 650 Paracetamol Tablets IP 650 mg",
+     "name_as_written": "Dolo 650",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "650 mg",
+     "composition_as_written": "Paracetamol IP 650 mg",
+     "dose_as_written": null,
+     "frequency_as_written": null,
+     "timing_as_written": null,
+     "duration_as_written": null,
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    }
+   ]
+  },
+  "expect": {
+   "salts": [
+    [
+     "paracetamol"
+    ]
+   ]
+  }
+ },
+ "rx_fever_gp_photo": {
+  "file": "rx_fever_gp_photo.png",
+  "kind": "prescription",
+  "read": {
+   "document_type": "prescription",
+   "image_quality": "fair",
+   "diagnosis_as_written": "c/o fever, body ache x 2 days",
+   "advice_as_written": "Plenty of fluids.",
+   "follow_up_as_written": "Review if fever > 3 days.",
+   "notes": null,
+   "medicines": [
+    {
+     "raw_text": "Tab. Dolo 650 1-1-1 x 3 days after food",
+     "name_as_written": "Dolo 650",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "650",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-1-1",
+     "timing_as_written": "after food",
+     "duration_as_written": "x 3 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Pan 40 1-0-0 before breakfast x 5 days",
+     "name_as_written": "Pan 40",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "40",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "1-0-0",
+     "timing_as_written": "before breakfast",
+     "duration_as_written": "x 5 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    },
+    {
+     "raw_text": "Tab. Allegra 120 0-0-1 x 5 days",
+     "name_as_written": "Allegra 120",
+     "possible_reading": null,
+     "form": "tablet",
+     "strength_as_written": "120",
+     "composition_as_written": null,
+     "dose_as_written": null,
+     "frequency_as_written": "0-0-1",
+     "timing_as_written": null,
+     "duration_as_written": "x 5 days",
+     "instructions_as_written": null,
+     "unclear_fields": [],
+     "legibility": "clear",
+     "confidence": 0.9
+    }
+   ]
+  },
+  "expect": {
+   "salts": [
+    [
+     "paracetamol"
+    ],
+    [
+     "pantoprazole"
+    ],
+    [
+     "fexofenadine"
+    ]
+   ]
+  }
+ },
+ "pii_test": {
+  "file": "pii_test.png",
+  "kind": "privacy",
+  "expect": {
+   "must_hide": [
+    "Kavita Rao",
+    "98220 11223",
+    "clinic.sample@example.com",
+    "2345 6789 0123",
+    "91-2345-6789-0123",
+    "98765 43210",
+    "Sunita",
+    "4321",
+    "411005"
+   ],
+   "must_keep": [
+    "Cetirizine",
+    "Paracetamol"
+   ]
+  }
+ }
+}

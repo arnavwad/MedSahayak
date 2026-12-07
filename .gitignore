@@ -1,0 +1,22 @@
+# Secrets: never publish your real API key
+.env
+.env.*
+!.env.example
+
+# Python environments and caches (".venv" without a slash also matches the .venv shortcut on the Mac)
+.venv
+.venv*/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Made while the app runs (downloaded price list, AI summaries, diagnostics)
+data/raw/
+data/runtime/
+logs/
+
+# Editor and system files
+.DS_Store
+.idea/
+_to_delete/

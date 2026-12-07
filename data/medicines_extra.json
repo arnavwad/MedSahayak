@@ -1,0 +1,14 @@
+{
+  "note": "Popular brands missing from the open Indian Medicine Dataset, added by hand after checking a pharmacy listing. Loaded on top of medicines.parquet by rxsaathi/identify.py. Prices are left empty on purpose.",
+  "checked_on": "2026-12-05",
+  "rows": [
+    {
+      "name": "1-AL 5mg Tablet",
+      "manufacturer": "FDC Ltd",
+      "pack": "strip of 10 tablets",
+      "form": "tablet",
+      "ingredients": [["levocetirizine", "Levocetirizine", "5mg", 5.0, "mg"]],
+      "source": "https://www.apollopharmacy.in/medicine/1-al-5mg-tablet (composition: levocetirizine 5 mg, FDC Ltd)"
+    }
+  ]
+}
