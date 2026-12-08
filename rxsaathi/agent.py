@@ -36,7 +36,7 @@ from . import history as hist
 from .alternatives import Alternatives, comp_key_of
 from .i18n import EMERGENCY, LANGS, schedule_text, t
 from .identify import Identification, Ingredient, brand_key
-from .llm import HEALTH, TEXT_TIMEOUT_S, timeout_options
+from .llm import HEALTH, TEXT_TIMEOUT_S, busy_waits, is_busy, is_timeout, timeout_options
 from .pipeline import LANG_NAME, Engine
 from .privacy import redact_text
 from .prompts import AGENT_SYSTEM
@@ -163,6 +163,9 @@ FB = {
     "more_info": {"en": "Tap More info on any medicine for details. Only your doctor can confirm why each one was given.",
                   "hi": "पूरी जानकारी के लिए किसी भी दवा पर 'और जानकारी' दबाएँ। हर दवा क्यों दी गई, यह पक्का केवल आपके डॉक्टर बता सकते हैं।",
                   "mr": "तपशीलासाठी कोणत्याही औषधावर 'अधिक माहिती' दाबा. प्रत्येक औषध का दिले, हे नक्की फक्त तुमचे डॉक्टर सांगू शकतात."},
+    "ai_busy": {"en": "Google's AI is very busy right now, so I couldn't read the photo. Your photo is fine: please try again in a minute, or type the medicine names.",
+                "hi": "Google का AI अभी बहुत व्यस्त है, इसलिए मैं फ़ोटो नहीं पढ़ सका। आपकी फ़ोटो ठीक है: कृपया एक मिनट बाद फिर कोशिश करें, या दवा के नाम लिखें।",
+                "mr": "Google चे AI सध्या खूप व्यस्त आहे, त्यामुळे मला फोटो वाचता आला नाही. तुमचा फोटो ठीक आहे: कृपया एका मिनिटाने पुन्हा प्रयत्न करा, किंवा औषधांची नावे लिहा."},
     "read_fail": {"en": "I couldn't read that photo. Please try a clearer photo taken from straight above in good light, or type the medicine names.",
                   "hi": "मैं वह फ़ोटो नहीं पढ़ सका। कृपया अच्छी रोशनी में ठीक ऊपर से ली गई साफ़ फ़ोटो भेजें, या दवा के नाम लिखें।",
                   "mr": "मला तो फोटो वाचता आला नाही. कृपया चांगल्या प्रकाशात अगदी वरून घेतलेला स्पष्ट फोटो पाठवा, किंवा औषधांची नावे लिहा."},
@@ -414,8 +417,12 @@ class _Turn:
         analysis = self.engine.analyze_image(img, kind=kind, source_tag=tag, fingerprint=fingerprint)
         if not analysis.get("ok"):
             err = analysis.get("error") or "unknown problem"
-            self.out.append({"type": "notice", "level": "err", "text": FB["read_fail"][self.lang], "detail": err})
-            return {"error": f"The photo could not be read ({err}). Suggest a clearer photo from straight above, or typing the names."}
+            ai_down = is_busy(err) or is_timeout(err)
+            key = "ai_busy" if ai_down else "read_fail"
+            self.out.append({"type": "notice", "level": "err", "text": FB[key][self.lang], "detail": err})
+            hint = ("The AI service is busy right now: suggest trying again in a minute, or typing the names." if ai_down
+                    else "Suggest a clearer photo from straight above, or typing the names.")
+            return {"error": f"The photo could not be read ({err}). {hint}", "fail_key": key}
         if not analysis.get("meds"):
             self.out.append({"type": "notice", "level": "warn", "text": t("nothing_found", self.lang)})
             return {"error": "No medicines could be read from this photo.", "document_type": analysis.get("document_type")}
@@ -847,40 +854,46 @@ class Agent:
         healthy = HEALTH.order(self.models)
         order = ([s.model] if s.model in healthy else []) + [m for m in healthy if m != s.model]
         last: Exception | None = None
-        for i, model in enumerate(order):
-            thinking = True
-            for attempt in range(4):
-                t0 = time.perf_counter()
-                try:
-                    resp = self._client.models.generate_content(model=model, contents=s.contents,
-                                                                config=self._config(model, lang, allow_tools, thinking))
-                    cand = (resp.candidates or [None])[0]
-                    if cand is None or cand.content is None:
-                        raise RuntimeError(f"empty reply (finish reason: {getattr(cand, 'finish_reason', None)})")
-                    s.model = model
-                    s.llm_ms += int((time.perf_counter() - t0) * 1000)
-                    HEALTH.ok(model, time.perf_counter() - t0)
-                    if not cand.content.role:
-                        cand.content.role = "model"
-                    return cand.content
-                except Exception as e:
-                    last = e
-                    msg = str(e)
-                    bad_request = "400" in msg or "INVALID_ARGUMENT" in msg
-                    if thinking and "thinking" in msg.lower() and bad_request:
-                        thinking = False
-                        continue
-                    if bad_request and not self._no_tools and any(w in msg.lower() for w in ("function", "tool", "schema")):
-                        self._no_tools = True   # this model can't take our tool list: keep chatting without tools
-                        diag.check("agent_tools", state="disabled", detail=msg)
-                        continue
-                    kind = HEALTH.failed(model, e)
-                    if s.model == model and kind in ("dead", "slow"):
-                        s.model = None
-                    if kind == "slow" and attempt == 0 and i == len(order) - 1 and "429" in msg:
-                        time.sleep(1.5)       # the last model is only rate-limited: one short wait, then retry
-                        continue
-                    break                     # missing, overloaded or too slow: ask the next model at once
+        waits = busy_waits()
+        while True:
+            busy: list[str] = []
+            for model in order:
+                thinking = True
+                for _attempt in range(3):
+                    t0 = time.perf_counter()
+                    try:
+                        resp = self._client.models.generate_content(model=model, contents=s.contents,
+                                                                    config=self._config(model, lang, allow_tools, thinking))
+                        cand = (resp.candidates or [None])[0]
+                        if cand is None or cand.content is None:
+                            raise RuntimeError(f"empty reply (finish reason: {getattr(cand, 'finish_reason', None)})")
+                        s.model = model
+                        s.llm_ms += int((time.perf_counter() - t0) * 1000)
+                        HEALTH.ok(model, time.perf_counter() - t0)
+                        if not cand.content.role:
+                            cand.content.role = "model"
+                        return cand.content
+                    except Exception as e:
+                        last = e
+                        msg = str(e)
+                        bad_request = "400" in msg or "INVALID_ARGUMENT" in msg
+                        if thinking and "thinking" in msg.lower() and bad_request:
+                            thinking = False
+                            continue
+                        if bad_request and not self._no_tools and any(w in msg.lower() for w in ("function", "tool", "schema")):
+                            self._no_tools = True   # this model can't take our tool list: keep chatting without tools
+                            diag.check("agent_tools", state="disabled", detail=msg)
+                            continue
+                        kind = HEALTH.failed(model, e)
+                        if s.model == model and kind in ("dead", "slow"):
+                            s.model = None
+                        if is_busy(e):
+                            busy.append(model)
+                        break                     # missing, overloaded or too slow: ask the next model at once
+            if not busy or not waits:
+                break
+            time.sleep(waits.pop(0))              # every model was busy or missing: wait a moment, then retry the busy ones
+            order = busy
         raise RuntimeError(f"AI unavailable: {type(last).__name__}: {diag.scrub(str(last), 200)}")
 
     def ping(self) -> dict:
@@ -1002,7 +1015,7 @@ class Agent:
         info["tools"].append("read_photo")
         yield from turn.flush()
         if "error" in res:
-            yield fb("read_fail", turn.lang)
+            yield fb(res.get("fail_key", "read_fail"), turn.lang)
             return
         rid = res["ref"]
         box: dict = {}
@@ -1109,7 +1122,7 @@ class Agent:
             res = turn.call("read_photo", {"photo_id": pid})
             yield from turn.flush()
             if "error" in res:
-                yield fb("read_fail", lang)
+                yield fb(res.get("fail_key", "read_fail"), lang)
                 return
             if turn.s.results[res["ref"]]["kind"] == "prescription":
                 yield {"type": "step", "key": "tool", "tool": "explain_why_given", "arg": res["ref"]}

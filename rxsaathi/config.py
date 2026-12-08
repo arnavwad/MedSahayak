@@ -69,7 +69,7 @@ class Settings:
             gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or None,
             gemini_models=_env_list(
                 "GEMINI_MODELS",
-                ["gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.8-flash"],
+                ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"],
             ),
             gemini_thinking=os.getenv("GEMINI_THINKING", "low").strip().lower(),
             groq_api_key=os.getenv("GROQ_API_KEY") or None,

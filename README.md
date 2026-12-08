@@ -80,8 +80,10 @@ in `.env`. Everything then stays on your laptop (it's slower, and handwriting re
 - English, Hindi and Marathi are computed together, so switching language needs no server call.
 - The chat streams each step as it happens, so you see progress at once; medicine cards appear as soon as a tool finds them.
 - Extra AI wording on the **More info** page is fetched only when you open it.
-- Gemini runs with a low "thinking" level. The fastest model comes first (`gemini-3.1-flash-lite`); a model that is
-  missing, overloaded or slower than 20 s (40 s for photos) is skipped at once, and that is remembered by every part of the app.
+- Gemini runs with a low "thinking" level. The fastest model comes first (`gemini-3.1-flash-lite`), with three backups
+  (`gemini-3.5-flash-lite`, `gemini-3.6-flash`, `gemini-3.8-flash`). A model that is missing or slower than 20 s (40 s for
+  photos) is skipped at once, and every part of the app remembers it. When Google says a model is busy ("503 high demand"),
+  the next model answers instead; if all of them are busy, the app waits 2 s, then 4 s, and tries again.
 - A photo is read straight away (no AI round trip to decide what to do). The medicine cards appear as soon as it is read;
   then one AI call writes the reply while a second one explains "why it was given", at the same time.
 - Medicine names in a question are looked up before the AI starts, so the card shows at once and the AI needs one round less.
@@ -109,7 +111,7 @@ in `.env`. Everything then stays on your laptop (it's slower, and handwriting re
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q                          # 121 tests: dose codes, identification, privacy, red flags, guardrails, web API, the agent
+pytest -q                          # 124 tests: dose codes, identification, privacy, red flags, guardrails, web API, the agent
 python eval/run_eval.py            # 10 scored test cases → eval/report.md (offline)
 python eval/run_eval.py --live     # same, but your AI really reads the sample photos (needs a key)
 ```
@@ -185,7 +187,7 @@ MedSahayak/
 ├── samples/               SYNTHETIC prescriptions + ground truth
 ├── scripts/               check_setup, prepare_medicine_db, make_samples, _kb_source
 ├── run.command            one-click start on a Mac (double-click, or `bash run.command`)
-├── tests/  eval/          121 tests (unit, API, agent with a scripted AI), 10-case evaluation
+├── tests/  eval/          124 tests (unit, API, agent with a scripted AI), 10-case evaluation
 └── docs/                  PLAN, RESPONSIBLE_AI, PITCH
 ```
 

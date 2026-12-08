@@ -29,12 +29,35 @@ TEXT_TIMEOUT_S = 20
 PHOTO_TIMEOUT_S = 40
 _KEYLIKE = re.compile(r"(AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-.]{20,}|key=[^&\s]+)")
 
+# Google sometimes answers "503 UNAVAILABLE: this model is experiencing high demand" (or "429" when the free quota is
+# briefly used up). These busy spells usually pass within seconds. Each model is first tried once, so a healthy backup
+# answers at once; only if EVERY model was busy do we wait a little and try the busy ones again.
+BUSY_RETRY_WAITS = (2.0, 4.0)
+_BUSY_MARKS = ("429", "RESOURCE_EXHAUSTED", "500", "502", "503", "504", "UNAVAILABLE", "INTERNAL", "OVERLOADED",
+               "HIGH DEMAND")
+
+
+def is_timeout(err: Exception | str) -> bool:
+    text = (type(err).__name__ + " " + str(err)).lower() if isinstance(err, Exception) else str(err).lower()
+    return "timeout" in text or "timed out" in text or "deadline" in text
+
+
+def is_busy(err: Exception | str) -> bool:
+    """Overloaded or rate-limited for a moment (worth trying again soon), as opposed to missing or hanging."""
+    msg = str(err).upper()
+    return any(m in msg for m in _BUSY_MARKS) and not is_timeout(err)
+
+
+def busy_waits() -> list[float]:
+    return list(BUSY_RETRY_WAITS)
+
 
 class ModelHealth:
     """Remembers, for this key, which Gemini models are missing (never ask again) or slow/overloaded (skip them for a
     while). Shared by the photo reader and the chat agent, so one slow answer is paid once, not on every message."""
 
-    COOLDOWN_S = 30 * 60
+    BUSY_COOLDOWN_S = 60          # "busy" passes quickly: try the fast model again after a minute
+    TIMEOUT_COOLDOWN_S = 10 * 60  # a model that hangs costs the user the most: leave it alone for longer
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -58,18 +81,19 @@ class ModelHealth:
     def failed(self, model: str, err: Exception) -> str:
         """'dead' (missing for this key), 'slow' (timeout, overload, rate limit) or 'other'."""
         msg = str(err)
-        kind = "other"
+        kind, cooldown = "other", 0
         if any(c in msg for c in ("404", "NOT_FOUND", "PERMISSION_DENIED", "403")):
             kind = "dead"
-        elif any(c in msg for c in ("429", "RESOURCE_EXHAUSTED", "500", "502", "503", "504", "UNAVAILABLE", "INTERNAL",
-                                    "DEADLINE")) or "timeout" in (type(err).__name__ + msg).lower():
-            kind = "slow"
+        elif is_timeout(err):
+            kind, cooldown = "slow", self.TIMEOUT_COOLDOWN_S
+        elif is_busy(err):
+            kind, cooldown = "slow", self.BUSY_COOLDOWN_S
         with self._lock:
             self.errors[model] = _KEYLIKE.sub("[hidden]", f"{type(err).__name__}: {msg}")[:240]
             if kind == "dead":
                 self.dead.add(model)
             elif kind == "slow":
-                self.slow_until[model] = time.time() + self.COOLDOWN_S
+                self.slow_until[model] = time.time() + cooldown
         return kind
 
     def report(self) -> dict:
@@ -147,30 +171,35 @@ class GeminiProvider(Provider):
         contents: list = [types.Part.from_bytes(data=b, mime_type="image/jpeg") for b in (images or [])]
         contents.append(prompt)
         last: Exception | None = None
-        order = HEALTH.order(self.models)
-        for i, model in enumerate(order):
-            use_thinking = True
-            for attempt in range(3):
-                t0 = time.perf_counter()
-                try:
-                    cfg = self._config(model, system, schema, temperature, thinking=use_thinking, photo=bool(images))
-                    resp = self.client.models.generate_content(model=model, contents=contents, config=cfg)
-                    self.last_model = model
-                    parsed = getattr(resp, "parsed", None)
-                    out = parsed if isinstance(parsed, schema) else schema.model_validate_json(extract_json(resp.text or ""))
-                    HEALTH.ok(model, time.perf_counter() - t0)
-                    return out
-                except Exception as e:  # missing model / overload / timeout / bad JSON -> next model at once
-                    last = e
-                    msg = str(e)
-                    if use_thinking and "thinking" in msg.lower() and ("400" in msg or "INVALID_ARGUMENT" in msg):
-                        use_thinking = False  # this model does not accept that thinking setting: try without
-                        continue
-                    kind = HEALTH.failed(model, e)
-                    if kind == "slow" and attempt == 0 and i == len(order) - 1 and "429" in msg:
-                        time.sleep(1.5)       # the last model is only rate-limited: one short wait, then retry
-                        continue
-                    break
+        order, waits = HEALTH.order(self.models), busy_waits()
+        while True:
+            busy: list[str] = []
+            for model in order:
+                use_thinking = True
+                for _attempt in range(2):
+                    t0 = time.perf_counter()
+                    try:
+                        cfg = self._config(model, system, schema, temperature, thinking=use_thinking, photo=bool(images))
+                        resp = self.client.models.generate_content(model=model, contents=contents, config=cfg)
+                        self.last_model = model
+                        parsed = getattr(resp, "parsed", None)
+                        out = parsed if isinstance(parsed, schema) else schema.model_validate_json(extract_json(resp.text or ""))
+                        HEALTH.ok(model, time.perf_counter() - t0)
+                        return out
+                    except Exception as e:  # missing model / overload / timeout / bad JSON -> next model at once
+                        last = e
+                        msg = str(e)
+                        if use_thinking and "thinking" in msg.lower() and ("400" in msg or "INVALID_ARGUMENT" in msg):
+                            use_thinking = False  # this model does not accept that thinking setting: try without
+                            continue
+                        HEALTH.failed(model, e)
+                        if is_busy(e):
+                            busy.append(model)
+                        break
+            if not busy or not waits:
+                break
+            time.sleep(waits.pop(0))  # every model was busy or missing: wait a moment, then ask the busy ones again
+            order = busy
         raise LLMUnavailable(f"Gemini: {type(last).__name__}: {str(last)[:200]}")
 
 

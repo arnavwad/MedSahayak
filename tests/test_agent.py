@@ -371,3 +371,46 @@ def test_saved_medicines_are_not_mixed_into_a_new_chat_unless_asked():
     assert "Crocin Advance" not in texts          # a new chat starts clean
     ev = events(agent.run(s, "Check these with my saved medicines", "en", history=saved, intent="check_saved"))
     assert "Crocin Advance" in json.dumps(next(e for e in ev if e["type"] == "alerts"))
+
+
+def test_when_every_model_is_busy_it_waits_and_asks_again():
+    from rxsaathi.llm import HEALTH
+
+    busy = RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand. Please try again later.")
+    agent = make_agent([busy, busy, "A generic medicine has the same salt as the brand, usually at a lower price."])
+    agent.models = ["gemini-busy-a", "gemini-busy-b"]
+    try:
+        ev = events(agent.run(Sessions().get("busy1"), "what is a generic medicine", "en"))
+        # each model is tried once; when both are busy the app waits and asks again instead of giving up
+        assert [c["model"] for c in agent._client.models.calls] == ["gemini-busy-a", "gemini-busy-b", "gemini-busy-a"]
+        assert ev[-1]["by"] == "ai" and "same salt" in ev[-1]["text"]
+    finally:
+        for m in agent.models:
+            HEALTH.slow_until.pop(m, None)
+            HEALTH.errors.pop(m, None)
+
+
+def test_busy_is_skipped_briefly_but_a_missing_model_for_good():
+    from rxsaathi.llm import ModelHealth, is_busy
+
+    h = ModelHealth()
+    assert h.failed("m-busy", RuntimeError("503 UNAVAILABLE: high demand")) == "slow"
+    assert h.failed("m-gone", RuntimeError("404 NOT_FOUND: models/m-gone is not found")) == "dead"
+    assert h.failed("m-hang", TimeoutError("read timed out")) == "slow"
+    import time as _t
+    left_busy = h.slow_until["m-busy"] - _t.time()
+    left_hang = h.slow_until["m-hang"] - _t.time()
+    assert 0 < left_busy <= 60 < left_hang          # busy: about a minute; hanging: much longer
+    assert h.order(["m-gone", "m-busy", "m-ok"]) == ["m-ok"]
+    assert is_busy("ServerError: 503 UNAVAILABLE") and is_busy("429 RESOURCE_EXHAUSTED")
+    assert not is_busy("404 NOT_FOUND") and not is_busy(TimeoutError("timed out"))
+
+
+def test_photo_failing_because_ai_is_busy_says_try_again_not_take_a_clearer_photo():
+    img, fp = photo()
+    agent = make_agent([])
+    agent.engine = type("BusyEngine", (), {"analyze_image": staticmethod(
+        lambda *a, **k: {"ok": False, "error": "Gemini: ServerError: 503 UNAVAILABLE. high demand"})})()
+    ev = events(agent.run(Sessions().get("busy2"), "", "hi", img, "prescription", fp))
+    texts = " ".join(e.get("text", "") for e in ev)
+    assert "व्यस्त" in texts and "साफ़ फ़ोटो" not in texts
