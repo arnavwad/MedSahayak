@@ -14,11 +14,17 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
 
 from PIL import Image, ImageDraw, ImageOps
+
+# Tesseract splits its work across several threads by default. On a server that gets only a slice of one processor
+# (Render's free plan: 0.1 CPU) the threads mostly wait for each other and use up that slice: hiding personal details
+# took about 60 s there instead of about 10. One thread finds exactly the same words in the same places.
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 
 PHONE_RX = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
 LANDLINE_RX = re.compile(r"(?<!\d)0\d{2,4}[\s-]\d{6,8}(?!\d)")

@@ -98,3 +98,9 @@ def test_big_sideways_phone_photo_is_turned_upright_shrunk_and_stripped_of_gps()
     img = load_clean_image(io.BytesIO(buf.getvalue()), max_side=1600)
     assert img.size == (1200, 1600)                        # upright, no bigger than needed
     assert not img.getexif() and not img.info.get("exif")  # no location or camera details kept
+
+
+def test_text_reader_uses_one_thread_so_a_small_server_stays_fast():
+    import os
+
+    assert os.environ.get("OMP_THREAD_LIMIT") == "1"   # set when rxsaathi.privacy is imported (top of this file)
