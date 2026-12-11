@@ -37,7 +37,7 @@ See the Mermaid diagram in the README. Data flow, privacy first:
 | Read photo (handwriting) | Gemini `gemini-3.1-flash-lite` | `gemini-3.5-flash-lite` → `gemini-3.6-flash` → `gemini-3.8-flash` → Groq `llama-4-scout` (vision) → Ollama local |
 | Re-phrase facts, answer questions | Gemini (same key) | Groq `llama-3.3-70b` → facts-only mode (no AI) |
 | Identify tablet | Indian Medicine Dataset + rapidfuzz | — (never the AI) |
-| "Used for" facts | `drug_kb.json` (NHS/MedlinePlus/NIH) | openFDA label (public domain) → "I don't know" |
+| "Used for" facts | `drug_kb.json` (NHS/MedlinePlus/NIH) | labelled AI summary (no doses or schedules; "ask your pharmacist"), openFDA label (public domain) for reference |
 | Find personal details | Tesseract (eng+hin+mar) + regex | manual paint + "cover top %" |
 | Hindi/Marathi | fixed templates + Gemini | templates + English details |
 | Voice | gTTS | Gemini TTS (`TTS_PROVIDER=gemini`) |

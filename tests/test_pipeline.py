@@ -71,3 +71,48 @@ def test_ai_safe_text_is_used():
     a = eng.analyze_typed("Dolo 650")
     out = eng.build_cards(a, "en")
     assert out["cards"][0]["simple_explanation"].startswith("Dolo 650 contains")
+
+
+def test_medicine_without_checked_facts_gets_ai_side_effects_with_unsafe_lines_dropped(eng, monkeypatch, tmp_path):
+    from rxsaathi import llm, pipeline
+    from rxsaathi.schemas import MedOverview
+
+    calls = []
+
+    def fake(providers, system, prompt, schema, images=None, temperature=0.1):
+        calls.append(system)
+        assert schema is MedOverview and "no doses" in system.lower() and "Hindi" in system
+        return MedOverview(side_effects=["Diarrhoea", "Stomach upset",
+                                         "Take 2 tablets a day if it hurts.",          # a dose: dropped
+                                         "Take it twice a day with food.",             # how often: dropped
+                                         "You can stop it if you get a headache.",     # stop advice: dropped
+                                         "Headache"]), "fake"
+
+    monkeypatch.setattr(llm, "run_with_fallback", fake)
+    monkeypatch.setattr(pipeline, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(eng, "providers", [object()])
+    a = eng.analyze_typed("Taxim-O 200")
+    out = eng.explain_one(a, a["meds"][0]["med_id"], "hi")
+    assert out["overview"] == {"side_effects": ["Diarrhoea", "Stomach upset", "Headache"]}
+    eng.explain_one(a, a["meds"][0]["med_id"], "hi")                                  # second time: saved answer
+    assert len(calls) == 1 and (tmp_path / "runtime" / "ai_overview.json").exists()
+
+
+def test_unknown_ingredients_get_no_ai_summary(eng, monkeypatch, tmp_path):
+    from rxsaathi import llm, pipeline
+    from rxsaathi.schemas import MedOverview
+
+    monkeypatch.setattr(llm, "run_with_fallback", lambda *a, **k: (MedOverview(known=False), "fake"))
+    monkeypatch.setattr(pipeline, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(eng, "providers", [object()])
+    a = eng.analyze_typed("Taxim-O 200")
+    assert "overview" not in eng.explain_one(a, a["meds"][0]["med_id"], "en")
+
+
+def test_schedules_written_in_words_are_caught():
+    from rxsaathi.safety import gives_schedule
+
+    for text in ("Take it twice a day", "once daily after food", "every eight hours", "दिन में दो बार लें", "दिवसातून दोनदा घ्या"):
+        assert gives_schedule(text), text
+    for text in ("Get medical help at once if your face swells", "Diarrhoea", "पेट खराब होना"):
+        assert not gives_schedule(text), text

@@ -209,6 +209,13 @@ html[lang="hi"] .home h1, html[lang="mr"] .home h1 { line-height: 1.15; font-siz
 .simple { background: var(--paper); border: 1px solid var(--line); border-left: 6px solid var(--green); border-radius: 14px;
   padding: 16px 18px; margin: 18px 0 2px; }
 .simple h2 { font-size: 20px; margin: 0 0 6px; }
+.sec h2 svg { width: 20px; height: 20px; vertical-align: -3px; margin-right: 6px; color: var(--blue); }
+.ja-code-row { margin: 8px 0 0; }
+.ja-code { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: var(--green-2); }
+.ja-code svg { width: 16px; height: 16px; flex: none; }
+.ja-code-row small { display: block; margin-top: 2px; color: var(--ink-3); font-size: 13.5px; line-height: 1.4; }
+details.fda > summary { cursor: pointer; font-size: 18px; font-weight: 700; color: var(--green-2); }
+details.fda[open] > summary { margin-bottom: 8px; }
 .simple .note { margin-top: 8px; }
 .loading-line { color: var(--ink-3); display: flex; align-items: center; gap: 10px; }
 .sources a { display: inline-block; margin-right: 14px; }

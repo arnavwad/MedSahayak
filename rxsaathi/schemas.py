@@ -85,6 +85,12 @@ class Translations(BaseModel):
     items: list[TranslationItem]
 
 
+class MedOverview(BaseModel):
+    """Common side effects, in one language, for a medicine we have no checked facts for."""
+    known: bool = True
+    side_effects: list[str] = Field(default_factory=list, description="Up to 4 common side effects, a few words each.")
+
+
 class QuickFact(BaseModel):
     key: str
     known: bool = True

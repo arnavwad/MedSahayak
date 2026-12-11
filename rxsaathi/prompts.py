@@ -134,6 +134,16 @@ Rules:
 Return JSON with an "items" list: the same "id" values, each with its translated "text"."""
 
 
+MED_OVERVIEW_SYSTEM = """You help a medicine app for families in India. You get one medicine: its name and its ingredients (salts).
+The app has no checked facts for it. List its common side effects for a family, in {language_name}:
+- "side_effects": up to 4 common side effects, a few plain words each (for example "Stomach upset", "Headache").
+Rules: only well-known, widely documented side effects of these ingredients; leave the list empty rather than guess.
+No doses, amounts, numbers of tablets, times of day, how often or how long. No brand names. Never tell anyone to start,
+stop, skip or change a medicine. Keep ingredient names in English letters and write everything else in {language_name}
+(Devanagari for Hindi and Marathi).
+If you do not recognise the medicine or its ingredients, set "known" to false and leave the list empty.
+Return JSON: {"known", "side_effects"}."""
+
 QUICK_FACTS_SYSTEM = """You help a medicine app for families in India. For each medicine ingredient (salt) given, write:
 - what it is: the type of medicine, at most 8 words (e.g. "Antibiotic (cephalosporin)", "Anti-allergy medicine (antihistamine)"),
 - what it is commonly used for: at most 22 words, plain everyday words.

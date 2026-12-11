@@ -33,11 +33,11 @@ Built for *HealGen S2 — Accessible Healthcare & Diagnostics*. For understandin
 | **0. Chat agent** | You type, speak (🎤) or send a photo. A Gemini **agent** chats, answers general health questions in plain words, and decides which of 11 tools to call: `read_photo`, `find_medicine`, `medicine_details`, `find_cheaper_options`, `check_together`, `explain_why_given`, `explain_dose`, `ask_for_photo` (opens the camera), `show_options`, `my_saved_medicines`, `show_emergency_help`. "How I worked this out" shows every step | Facts about specific medicines come from tools; every reply is checked in code and rewritten or replaced if it invents a medicine amount/schedule or says "stop taking it"; works without AI too |
 | **Use-case first** | The first screen only asks "What do you need help with today?". After your answer, three big options appear (read a prescription / look up a medicine / find cheaper options) with the best one marked *Suggested* | Nothing is sent until you choose; the privacy check runs before any photo leaves the device |
 | **Commands** | "read prescription", "parchi padho", "पर्ची पढ़ो", "medicine name", "cheaper options for Telma 40", "jan aushadhi", "menu"… are recognised by rules in EN/HI/MR/Hinglish and act instantly (open the camera, ask for a name, show prices) | No AI needed, so they also work offline |
-| **★ Same medicine, lower price** | Same salt + same strength + same form: other brands from the 2.5 lakh list (sorted by price per tablet) and **Jan Aushadhi** generics with their government MRP and the % saved. After a prescription: one tap compares all its medicines | A colour shows how good the Jan Aushadhi match is: **green** = exact (same salts, strength and form), **yellow** = close (different strength, form or slow-release type: ask the chemist), **red** = not in the list. Only green is offered as a swap; thyroid/epilepsy/blood-thinner-type medicines get a "only with your doctor" warning; old prices are labelled |
+| **★ Same medicine, lower price** | Same salt + same strength + same form: other brands from the 2.5 lakh list (sorted by price per tablet) and **Jan Aushadhi** generics with their government MRP and the % saved. After a prescription: one tap compares all its medicines. An exact Jan Aushadhi match shows its official drug code: one tap copies the medicine's name and opens the official price list, where pasting it shows just that medicine | A colour shows how good the Jan Aushadhi match is: **green** = exact (same salts, strength and form), **yellow** = close (different strength, form or slow-release type: ask the chemist), **red** = not in the list. Only green is offered as a swap; thyroid/epilepsy/blood-thinner-type medicines get a "only with your doctor" warning; old prices are labelled |
 | **★ Why was it given?** | After a prescription is read, the AI reasons over what the doctor wrote and the checked facts, across all the medicines together | Every reason is labelled *written on prescription*, *likely* or *not sure*, and ends with "only your doctor can confirm" |
 | **1. Prescription reader** | A vision AI (Gemini) copies every medicine line: name, strength, dose, frequency, duration, instructions | It must *copy, never guess*. Anything unreadable is shown as "could not read — ask your pharmacist" |
 | **2. What is this tablet? (core)** | The brand is matched against **2.5 lakh Indian medicines** (brand → active ingredient/"salt") | Identification comes from data, not AI memory; misspellings are shown as "likely — please confirm"; unknown names are "not verified" |
-| **3. What it is used for** | Plain-language facts we checked against **NHS, MedlinePlus and NIH** pages, with links | The AI may only re-phrase these facts. If we have no checked facts, it says "I don't know" |
+| **3. What it is used for** | Plain-language facts we checked against **NHS, MedlinePlus and NIH** pages, with links | The AI may only re-phrase these facts. For a medicine we have no checked facts for, a short, clearly labelled **AI summary** (what it is, what it's for, common side effects) says to confirm with your pharmacist; any line with a dose, how often to take it or "stop/start" advice is dropped in code |
 | **4. How to take it** | Codes like `1-0-1`, `BD`, `TDS`, `HS`, `SOS`, `AC/PC`, `x 5 days`, `5/7` are decoded by **fixed rules** | Hindi/Marathi dose sentences come from templates; the AI never translates a dose |
 | **5. Your language + voice** | English / हिंदी / मराठी, 🔊 Listen | Numbers are checked to match in all languages |
 | **6. Safety checks** | Same ingredient twice (e.g. Dolo 650 + Combiflam), same type twice, daily paracetamol total, methotrexate written as daily, thyroid–calcium spacing, danger-sign questions (112 / Tele-MANAS 14416) | Rule-based, so they work even when the AI is off |
@@ -118,7 +118,7 @@ in `.env`. Everything then stays on your laptop (it's slower, and handwriting re
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q                          # 129 tests: dose codes, identification, privacy, red flags, guardrails, web API, the agent
+pytest -q                          # 132 tests: dose codes, identification, privacy, red flags, guardrails, web API, the agent
 python eval/run_eval.py            # 10 scored test cases → eval/report.md (offline)
 python eval/run_eval.py --live     # same, but your AI really reads the sample photos (needs a key)
 ```
@@ -194,7 +194,7 @@ MedSahayak/
 ├── samples/               SYNTHETIC prescriptions + ground truth
 ├── scripts/               check_setup, prepare_medicine_db, make_samples, _kb_source
 ├── run.command            one-click start on a Mac (double-click, or `bash run.command`)
-├── tests/  eval/          129 tests (unit, API, agent with a scripted AI), 10-case evaluation
+├── tests/  eval/          132 tests (unit, API, agent with a scripted AI), 10-case evaluation
 └── docs/                  PLAN, RESPONSIBLE_AI, PITCH
 ```
 

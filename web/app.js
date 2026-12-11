@@ -56,7 +56,7 @@ const T = {
   not_found: { en: 'We could not find this name in our list of Indian medicines. Please show the strip to your pharmacist.', hi: 'यह नाम हमारी भारतीय दवाओं की सूची में नहीं मिला। कृपया पत्ता अपने फ़ार्मासिस्ट को दिखाएँ।', mr: 'हे नाव आमच्या भारतीय औषधांच्या यादीत सापडले नाही. कृपया स्ट्रिप तुमच्या फार्मासिस्टला दाखवा.' },
   unclear: { en: 'This line could not be read clearly. Please ask your pharmacist.', hi: 'यह लाइन साफ़ पढ़ी नहीं जा सकी। कृपया अपने फ़ार्मासिस्ट से पूछें।', mr: 'ही ओळ स्पष्ट वाचता आली नाही. कृपया तुमच्या फार्मासिस्टला विचारा.' },
   possible: { en: 'Possible reading (not confirmed)', hi: 'संभावित नाम (पक्का नहीं)', mr: 'संभाव्य नाव (खात्री नाही)' },
-  no_kb: { en: "We don't have checked information about this ingredient yet, so we won't guess. Please ask your pharmacist what it is for.", hi: 'इस घटक के बारे में हमारे पास अभी जाँची हुई जानकारी नहीं है, इसलिए हम अनुमान नहीं लगाएँगे। कृपया फ़ार्मासिस्ट से पूछें कि यह किस लिए है।', mr: 'या घटकाबद्दल आमच्याकडे अजून तपासलेली माहिती नाही, म्हणून आम्ही अंदाज लावणार नाही. हे कशासाठी आहे ते फार्मासिस्टला विचारा.' },
+  no_kb: { en: 'Ask your pharmacist what this medicine is for.', hi: 'यह दवा किस लिए है, फ़ार्मासिस्ट से पूछें।', mr: 'हे औषध कशासाठी आहे, ते फार्मासिस्टला विचारा.' },
   slot_morning: { en: 'Morning', hi: 'सुबह', mr: 'सकाळ' },
   slot_afternoon: { en: 'Afternoon', hi: 'दोपहर', mr: 'दुपार' },
   slot_evening: { en: 'Evening', hi: 'शाम', mr: 'संध्याकाळ' },
@@ -226,7 +226,9 @@ Object.assign(T, {
   pill_green: { en: 'Exact', hi: 'बिल्कुल वही', mr: 'नेमके तेच' },
   pill_yellow: { en: 'Ask chemist', hi: 'केमिस्ट से पूछें', mr: 'केमिस्टला विचारा' },
   pill_red: { en: 'Not listed', hi: 'सूची में नहीं', mr: 'यादीत नाही' },
-  ai_summary: { en: 'AI summary: we have no checked facts for this one yet, so ask your pharmacist to confirm.', hi: 'AI सारांश: इसकी जाँची हुई जानकारी अभी हमारे पास नहीं है, फ़ार्मासिस्ट से पुष्टि करें।', mr: 'AI सारांश: याची तपासलेली माहिती अजून आमच्याकडे नाही, फार्मासिस्टकडून खात्री करा.' },
+  ai_summary: { en: 'AI summary: please confirm with your pharmacist.', hi: 'AI सारांश: कृपया फ़ार्मासिस्ट से पुष्टि करें।', mr: 'AI सारांश: कृपया फार्मासिस्टकडून खात्री करा.' },
+  ja_code: { en: 'Drug code {c}: open the official list', hi: 'ड्रग कोड {c}: सरकारी सूची खोलें', mr: 'औषध कोड {c}: सरकारी यादी उघडा' },
+  ja_code_how: { en: 'Tap: its name is copied and the official Jan Aushadhi list opens. Paste it in the search box there to see just this medicine (or search the code).', hi: 'दबाएँ: दवा का नाम कॉपी होगा और जन औषधि की सरकारी सूची खुलेगी। वहाँ सर्च बॉक्स में पेस्ट करें, सिर्फ़ यही दवा दिखेगी (या कोड से खोजें)।', mr: 'दाबा: औषधाचे नाव कॉपी होईल आणि जन औषधीची सरकारी यादी उघडेल. तिथे शोध चौकटीत पेस्ट करा, फक्त हेच औषध दिसेल (किंवा कोडने शोधा).' },
   facts_loading: { en: 'Getting a short summary…', hi: 'छोटा सारांश ला रहा हूँ…', mr: 'छोटा सारांश आणत आहे…' },
   why_short: { en: 'Why given:', hi: 'क्यों दी:', mr: 'का दिले:' },
   alt_more: { en: 'More options and price notes', hi: 'और विकल्प और दाम की जानकारी', mr: 'अधिक पर्याय आणि किमतीची माहिती' },
@@ -969,6 +971,30 @@ function optionsHtml(hl, fresh) {
 }
 
 /* ------------------------------------------------------------------ price card: same salt, lower price */
+// The official Jan Aushadhi list has no page per medicine and can't be opened already searched, so one tap copies the
+// medicine's official name and opens the list: pasting the name in its search box shows just that medicine (searching
+// the short code alone also matches other codes and prices).
+const JA_LIST_URL = 'https://janaushadhi.gov.in/product-portfolio/product-mrp-list';
+function jaCodeLink(code, name) {
+  return `<p class="ja-code-row"><a class="ja-code" href="${JA_LIST_URL}" target="_blank" rel="noopener" data-ja-copy="${esc(name || code)}">${esc(t('ja_code', { c: code }))}${icon('ext')}</a>
+    <small>${esc(t('ja_code_how'))}</small></p>`;
+}
+function copyText(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (ok) return;
+  } catch { /* try the newer way */ }
+  try { navigator.clipboard.writeText(text).catch(() => {}); } catch { /* the page still opens */ }
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a.ja-code');
+  if (a) copyText(a.dataset.jaCopy);   // no preventDefault: the official list still opens in a new tab
+});
+
 function altCard(a, inner) {
   if (!a.found) return `<p class="status">${esc(t('alt_not_found', { q: a.query }))}</p>`;
   if (a.need_strength) {
@@ -985,7 +1011,7 @@ function altCard(a, inner) {
   const own = m.unit_price || null;
   if (own) rows.push({ cls: 'yours', label: m.is_brand ? t('alt_yours') : t('alt_typical'), name: m.is_brand ? m.name : '', p: own });
   else if (a.ref_unit_price) rows.push({ cls: 'yours', label: t('alt_typical'), name: '', p: a.ref_unit_price });
-  if (ja[0]) rows.push({ cls: 'ja', label: t('alt_ja'), name: ja[0].name, p: ja[0].unit_price, pct: ja[0].saving_pct, sub: t('alt_mrp', { p: money(ja[0].mrp), u: ja[0].unit }) });
+  if (ja[0]) rows.push({ cls: 'ja', label: t('alt_ja'), name: ja[0].name, code: ja[0].code, p: ja[0].unit_price, pct: ja[0].saving_pct, sub: t('alt_mrp', { p: money(ja[0].mrp), u: ja[0].unit }) });
   if (a.brands[0]) rows.push({ cls: 'other', label: t('alt_cheapest'), name: a.brands[0].name, p: a.brands[0].unit_price, pct: a.brands[0].saving_pct, sub: a.brands[0].maker || '' });
   const max = Math.max(...rows.map((r) => r.p), 0.0001);
   const row = (r) => `<li class="cmp-row ${r.cls}">
@@ -993,7 +1019,7 @@ function altCard(a, inner) {
       ${r.name ? `<p class="cmp-name">${esc(r.name)}</p>` : ''}
       <div class="cmp-price"><span class="meter"><span style="width:${Math.max(5, Math.round((r.p / max) * 100))}%"></span></span>
         <b>${money(r.p * scale)}</b><small>${unit}</small></div>
-      ${r.sub ? `<p class="cmp-sub">${esc(r.sub)}</p>` : ''}</li>`;
+      ${r.sub ? `<p class="cmp-sub">${esc(r.sub)}</p>` : ''}${r.code ? jaCodeLink(r.code, r.name) : ''}</li>`;
   const shown = a.per ? rows.slice(0, 2) : [];
   const extra = a.per ? rows.slice(2) : [];
   const cmp = shown.map(row).join('');
@@ -1618,6 +1644,7 @@ function detailPage(rid, medId) {
       <p class="dose-sentence">${esc(c.how_to_take)}</p>
       ${c.as_written ? `<p class="note">${t('written_as')}: “${esc(c.as_written)}”</p>` : ''}</div>`);
   }
+  html += '<div id="aiMore"></div>';
   if (c.key_warnings.length || c.precautions.length) {
     html += sec('careful', t('sec_careful'), `${c.key_warnings.length ? list(c.key_warnings) : ''}
       <div id="carefulMore">${c.precautions.length ? (inEn ? `<p class="lang-note" style="margin-top:8px">${t('in_english')}</p>` : '') + list(c.precautions) : ''}</div>`);
@@ -1672,12 +1699,17 @@ function fillMore(c, d) {
   box.innerHTML = d.ai && d.simple_explanation
     ? `<div class="simple"><h2>${t('sec_simple')}</h2><p>${esc(d.simple_explanation)}</p><p class="note">${t('simple_note')}</p></div>`
     : '';
+  const se = d.overview && d.overview.side_effects;   // AI list for a medicine we have no checked facts for
+  if (se && se.length && $('#aiMore')) {
+    $('#aiMore').innerHTML = `<section class="sec"><h2>${icon('sparkle')}${t('sec_side')}</h2><ul>${se.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <p class="ai-label">${icon('sparkle')}<span>${t('ai_summary')}</span></p></section>`;
+  }
   if (d.ai && d.precautions && d.precautions.length && state.lang !== 'en' && $('#carefulMore')) {
     $('#carefulMore').innerHTML = `<ul>${d.precautions.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   }
-  if (d.fda && d.fda.length && $('#fda')) {
-    $('#fda').innerHTML = `<section class="sec"><h2>${t('sec_fda')}${state.lang === 'en' ? '' : ` <span class="lang-note">${t('in_english')}</span>`}</h2>
-      ${d.fda.map((f) => `<p><b>${esc(f.name)}:</b> ${esc(f.indications)}</p>`).join('')}</section>`;
+  if (d.fda && d.fda.length && $('#fda')) {   // technical English: kept for reference, opened with a tap
+    $('#fda').innerHTML = `<details class="sec fda"><summary>${t('sec_fda')}${state.lang === 'en' ? '' : ` <span class="lang-note">${t('in_english')}</span>`}</summary>
+      ${d.fda.map((f) => `<p><b>${esc(f.name)}:</b> ${esc(f.indications)}</p>`).join('')}</details>`;
   }
   if (d.sources && d.sources.length > c.sources.length && $('#srcBox')) $('#srcBox').innerHTML = sourcesHtml(d.sources);
 }

@@ -25,7 +25,7 @@
 
 **Slide 4 — Responsible by design**
 - Personal details blacked out *on the device* before AI; nothing stored; history opt-in and in the user's browser only.
-- Facts with sources or "I don't know". Unreadable = "ask your pharmacist". **Every agent reply is checked in code**: a new
+- Facts with sources; for medicines we haven't checked, a labelled AI summary with no doses. Unreadable = "ask your pharmacist". **Every agent reply is checked in code**: a new
   number or "stop taking" makes the agent rewrite, or a checked answer replaces it. Works even if the AI is down.
 - Danger signs → **112**; distress → **Tele-MANAS 14416**. Tested in English, Hinglish, Hindi and Marathi.
 
@@ -45,7 +45,7 @@
 | 2:05–2:20 | Type `can I take Combiflam on an empty stomach?` (or 🎤 in Hindi), then open **How I worked this out** | "It's a real LLM: plain questions in any language. Every step is visible, and every reply is checked in code: it can never invent a dose." |
 | 2:20–2:35 | Type `my father has chest pain` | "Danger words never reach the AI: rules show 112 at once. Distress brings up Tele-MANAS 14416." |
 | 2:35–2:45 | Tap **More info** on a card | "Everything about one medicine on its own page, with sources." |
-| 2:45–3:00 | Slide 5 | "An AI agent, 129 automated tests, free to run, works on a phone. MedSahayak: every tablet, explained — safely." |
+| 2:45–3:00 | Slide 5 | "An AI agent, 132 automated tests, free to run, works on a phone. MedSahayak: every tablet, explained — safely." |
 
 **Backups:** (1) No Wi-Fi → the chat switches to the rule-based helper by itself: samples still work in labelled demo mode, and medicine names work fully. (2) Keep a 3-minute screen recording. (3) Keep the public HF Space link open in a second tab.
 
@@ -72,7 +72,7 @@
 8. **"What stops the agent from going off the rails?"**
    Code, not just a prompt. Danger words are answered by rules before the AI sees them. The agent's tools are read-only and
    capped at 6 rounds. Every reply is checked: a new number or "stop taking" makes it rewrite, then a checked answer replaces
-   it. If the AI is down, a rule-based helper answers from the same tools. 129 automated tests cover this with a scripted AI.
+   it. If the AI is down, a rule-based helper answers from the same tools. 132 automated tests cover this with a scripted AI.
 9. **"How does this scale, and who pays?"**
    Patients use it free. Hospitals and pharmacies can use it for discharge and dispensing counselling. NGOs and ASHA programmes can use it in the field. It runs on free or cheap Flash-Lite models or locally. Jan Aushadhi integration makes the savings real for families.
 

@@ -268,6 +268,19 @@ def dose_numbers(text: str) -> set[str]:
     return {re.sub(r"\.0+$", "", n.replace(",", "")) for n in found}
 
 
+# How often to take something, written in words ("twice a day", "दिन में दो बार", "दिवसातून दोनदा"). The AI summary for a
+# medicine without checked facts must never say this, so an item that does is dropped.
+_SCHEDULE_WORDS = re.compile(
+    r"(?<!at )\bonce\b|\btwice\b|\bthrice\b|\b(?:two|three|four) times\b|\bevery\s+(?:\d+|one|two|three|four|six|eight|twelve)\s+hours?\b"
+    r"|(?:एक|दो|तीन|चार)\s+बार|दिन\s+में\s+(?:एक|दो|तीन|चार)|दोनदा|तीनदा|दिवसातून",
+    re.I,
+)
+
+
+def gives_schedule(text: str) -> bool:
+    return bool(_SCHEDULE_WORDS.search(text or ""))
+
+
 def agent_text_is_safe(text: str, allowed_numbers: set[str]) -> tuple[bool, str]:
     """Check a chat reply before the user sees it.
 

@@ -400,6 +400,47 @@ class Engine:
                 pass
         return {k: cache[k] for k, _ in salts if k in cache}
 
+    def ai_overview(self, title: str, names: list[str], keys: list[str], lang: str, allowed: set[str] | None = None) -> dict | None:
+        """Common side effects, from the AI, for a medicine we have no checked facts for, in the chosen language. The
+        page labels them "AI summary, confirm with your pharmacist". Any line with a dose, an amount, how often to take
+        it or "stop/skip/change" advice is dropped, and good answers are saved on this computer for next time."""
+        from .llm import run_with_fallback
+        from .prompts import MED_OVERVIEW_SYSTEM
+        from .safety import agent_text_is_safe, gives_schedule
+        from .schemas import MedOverview
+
+        lang = lang if lang in LANGS else "en"
+        ck = f"{lang}|{'+'.join(sorted(keys))}"
+        path = DATA_DIR / "runtime" / "ai_overview.json"
+        try:
+            cache = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cache = {}
+        if ck in cache:
+            return cache[ck]
+        if not keys or not self.providers:
+            return None
+        res, _ = run_with_fallback(self.providers, MED_OVERVIEW_SYSTEM.replace("{language_name}", LANG_NAME[lang]),
+                                   json.dumps({"medicine": title, "ingredients": names}, ensure_ascii=False),
+                                   MedOverview, temperature=0.2)
+        if not res.known:
+            return None
+        ok_numbers = allowed or set()
+
+        def safe(x: str) -> bool:
+            return bool(x) and agent_text_is_safe(x, ok_numbers)[0] and not gives_schedule(x)
+
+        out = {"side_effects": [x for x in (i.strip()[:120] for i in res.side_effects or []) if safe(x)][:4]}
+        if not out["side_effects"]:
+            return None
+        cache[ck] = out
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError:
+            pass
+        return out
+
     def translate(self, items: list[tuple[str, str]], lang: str) -> list[dict]:
         """Translate chat replies into the chosen language with the AI. A translation that loses or changes any number is
         dropped (the original stays), so a dose or a price can never change in translation."""
@@ -443,6 +484,16 @@ class Engine:
         card = self._card(m, lang, analysis.get("diagnosis"), fetch_fda=True)
         out = {"ok": True, "ai": False, "fda": card.get("fda", []), "sources": card.get("sources", []),
                "missing": card.get("missing", [])}
+        if self.ai_ready and card["missing"]:
+            # no checked facts for (part of) this medicine: its common side effects, clearly labelled as AI
+            ident = Identification.from_dict(m["ident"])
+            allowed = numbers_in_text(" ".join([card["title"], *card["contains"]]))
+            try:
+                overview = self.ai_overview(card["title"], [i.name for i in ident.ingredients], ident.salt_keys, lang, allowed)
+            except LLMUnavailable as e:
+                overview, out["error"] = None, str(e)[:200]
+            if overview:
+                out["overview"] = overview
         if not self.ai_ready or not card["facts"]:
             return out
         meta = {"used": False, "provider": None, "rejected": []}
