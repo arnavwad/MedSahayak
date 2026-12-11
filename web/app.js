@@ -1429,6 +1429,34 @@ function refreshSheet() {
   mountSheet();
 }
 
+// Phone photos are often 3-12 MB, and the server shrinks every photo to 1600 px anyway. Shrinking it here first
+// sends the same picture in a far smaller upload (much faster on mobile data), and for these big photos hidden
+// details like the GPS location never leave the phone.
+const PHOTO_MAX_SIDE = 1600;
+async function shrinkPhoto(file) {
+  let url = '';
+  try {
+    url = URL.createObjectURL(file);
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const s = PHOTO_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight);
+    if (!(s < 1)) return file;                  // already small (like the sample prescriptions): send it as it is
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * s);
+    c.height = Math.round(img.naturalHeight * s);
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
+    return blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file;                                // a format this browser can't open: the server still can
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
 async function preparePhoto(file) {
   stopCamera();
   const sh = state.sheet;
@@ -1436,7 +1464,7 @@ async function preparePhoto(file) {
   sh.stage = 'preparing';
   refreshSheet();
   const fd = new FormData();
-  fd.append('photo', file);
+  fd.append('photo', await shrinkPhoto(file));
   try {
     const d = await api('/api/prepare', { method: 'POST', body: fd });
     const img = new Image();

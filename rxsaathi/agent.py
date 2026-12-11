@@ -36,7 +36,7 @@ from . import history as hist
 from .alternatives import Alternatives, comp_key_of
 from .i18n import EMERGENCY, LANGS, schedule_text, t
 from .identify import Identification, Ingredient, brand_key
-from .llm import HEALTH, TEXT_TIMEOUT_S, busy_waits, is_busy, is_timeout, timeout_options
+from .llm import HEALTH, TEXT_TIMEOUT_S, busy_waits, chat_budget, is_busy, is_timeout, out_of_time, timeout_options
 from .pipeline import LANG_NAME, Engine
 from .privacy import redact_text
 from .prompts import AGENT_SYSTEM
@@ -834,10 +834,10 @@ class Agent:
             self._decls = [types.Tool(function_declarations=decls)]
         return self._decls
 
-    def _config(self, model: str, lang: str, allow_tools: bool, thinking: bool = True):
+    def _config(self, model: str, lang: str, allow_tools: bool, thinking: bool = True, timeout: float | None = None):
         types = self._types
         kw = dict(system_instruction=AGENT_SYSTEM.replace("{language_name}", LANG_NAME[lang]),
-                  http_options=timeout_options(types, TEXT_TIMEOUT_S))
+                  http_options=timeout_options(types, timeout or TEXT_TIMEOUT_S))
         if not self._no_tools:
             kw.update(tools=self._tools(),
                       tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="AUTO" if allow_tools else "NONE")),
@@ -854,16 +854,18 @@ class Agent:
         healthy = HEALTH.order(self.models)
         order = ([s.model] if s.model in healthy else []) + [m for m in healthy if m != s.model]
         last: Exception | None = None
-        waits = busy_waits()
+        waits, budget = busy_waits(), chat_budget()
         while True:
             busy: list[str] = []
             for model in order:
                 thinking = True
                 for _attempt in range(3):
+                    if not budget.allows():
+                        break                     # out of time: the rules helper answers instead
                     t0 = time.perf_counter()
                     try:
-                        resp = self._client.models.generate_content(model=model, contents=s.contents,
-                                                                    config=self._config(model, lang, allow_tools, thinking))
+                        cfg = self._config(model, lang, allow_tools, thinking, timeout=min(TEXT_TIMEOUT_S, budget.left()))
+                        resp = self._client.models.generate_content(model=model, contents=s.contents, config=cfg)
                         cand = (resp.candidates or [None])[0]
                         if cand is None or cand.content is None:
                             raise RuntimeError(f"empty reply (finish reason: {getattr(cand, 'finish_reason', None)})")
@@ -890,10 +892,12 @@ class Agent:
                         if is_busy(e):
                             busy.append(model)
                         break                     # missing, overloaded or too slow: ask the next model at once
-            if not busy or not waits:
+            if not busy or not waits or not budget.allows(waits[0]):
                 break
             time.sleep(waits.pop(0))              # every model was busy or missing: wait a moment, then retry the busy ones
             order = busy
+        if not budget.allows():
+            raise RuntimeError(f"AI unavailable: {diag.scrub(out_of_time(last), 200)}")
         raise RuntimeError(f"AI unavailable: {type(last).__name__}: {diag.scrub(str(last), 200)}")
 
     def ping(self) -> dict:

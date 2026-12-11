@@ -83,3 +83,18 @@ def test_image_redaction_hides_printed_pii():
     for secret in ["98220", "2345 6789", "91-2345", "example.com", "Kavita"]:
         assert secret not in text
     assert "Cetirizine" in text
+
+
+def test_big_sideways_phone_photo_is_turned_upright_shrunk_and_stripped_of_gps():
+    import io
+    from PIL import Image
+
+    photo = Image.new("RGB", (4032, 3024), "white")       # a 12 MP camera photo, stored sideways
+    exif = Image.Exif()
+    exif[0x0112] = 6                                       # "turn 90 degrees to view"
+    exif[0x8825] = {2: (18.0, 31.0, 0.0)}                  # GPS position
+    buf = io.BytesIO()
+    photo.save(buf, "JPEG", quality=90, exif=exif)
+    img = load_clean_image(io.BytesIO(buf.getvalue()), max_side=1600)
+    assert img.size == (1200, 1600)                        # upright, no bigger than needed
+    assert not img.getexif() and not img.info.get("exif")  # no location or camera details kept

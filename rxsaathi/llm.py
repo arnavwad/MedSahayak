@@ -52,9 +52,40 @@ def busy_waits() -> list[float]:
     return list(BUSY_RETRY_WAITS)
 
 
+# Total time one request may spend across ALL models. Without it, four slow models could keep someone waiting over a
+# minute (4 x 20 s for a message, 4 x 40 s for a photo). After it, the chat answers from the built-in rules helper and a
+# photo shows "AI is busy, try again".
+CHAT_BUDGET_S = 30
+TEXT_BUDGET_S = 30
+PHOTO_BUDGET_S = 60
+MIN_TRY_S = 5                 # never start asking a model with less time than this left
+
+
+class Budget:
+    def __init__(self, seconds: float):
+        self.end = time.monotonic() + seconds
+
+    def left(self) -> float:
+        return self.end - time.monotonic()
+
+    def allows(self, wait: float = 0.0) -> bool:
+        """Is there still time to wait `wait` seconds and then ask a model?"""
+        return self.left() - wait >= MIN_TRY_S
+
+
+def chat_budget() -> Budget:
+    return Budget(CHAT_BUDGET_S)
+
+
+def out_of_time(last: Exception | None) -> str:
+    """Error text when the time budget ran out. It counts as a timeout, so the app says "AI is busy, try again"."""
+    return f"timed out: no model answered in time (last error: {type(last).__name__}: {str(last)[:160]})"
+
+
 class ModelHealth:
     """Remembers, for this key, which Gemini models are missing (never ask again) or slow/overloaded (skip them for a
-    while). Shared by the photo reader and the chat agent, so one slow answer is paid once, not on every message."""
+    while). Shared by the photo reader and the chat agent, so one slow answer is paid once, not on every message.
+    The model that answered last is asked first next time, so people don't keep waiting on an overloaded one."""
 
     BUSY_COOLDOWN_S = 60          # "busy" passes quickly: try the fast model again after a minute
     TIMEOUT_COOLDOWN_S = 10 * 60  # a model that hangs costs the user the most: leave it alone for longer
@@ -65,18 +96,22 @@ class ModelHealth:
         self.slow_until: dict[str, float] = {}
         self.errors: dict[str, str] = {}
         self.last_ok: dict[str, float] = {}   # model -> seconds the last good answer took
+        self.best: str | None = None          # the model that answered most recently
 
     def order(self, models: list[str]) -> list[str]:
         now = time.time()
         with self._lock:
             live = [m for m in models if m not in self.dead]
             ready = [m for m in live if self.slow_until.get(m, 0) <= now]
+            if self.best in ready:
+                ready = [self.best] + [m for m in ready if m != self.best]
         return ready or live or list(models)
 
     def ok(self, model: str, seconds: float) -> None:
         with self._lock:
             self.slow_until.pop(model, None)
             self.last_ok[model] = round(seconds, 2)
+            self.best = model
 
     def failed(self, model: str, err: Exception) -> str:
         """'dead' (missing for this key), 'slow' (timeout, overload, rate limit) or 'other'."""
@@ -100,7 +135,7 @@ class ModelHealth:
         now = time.time()
         with self._lock:
             return {"missing": sorted(self.dead), "skipped_for_now": sorted(m for m, t in self.slow_until.items() if t > now),
-                    "last_ok_seconds": dict(self.last_ok), "errors": dict(self.errors)}
+                    "answered_last": self.best, "last_ok_seconds": dict(self.last_ok), "errors": dict(self.errors)}
 
 
 HEALTH = ModelHealth()
@@ -147,7 +182,8 @@ class GeminiProvider(Provider):
         self.models = models
         self.thinking = (thinking or "").lower()
 
-    def _config(self, model: str, system: str, schema, temperature: float, thinking: bool = True, photo: bool = False):
+    def _config(self, model: str, system: str, schema, temperature: float, thinking: bool = True, photo: bool = False,
+                timeout: float | None = None):
         """Fast settings per model family.
 
         Gemini 3.x: keep Google's default sampling (they advise not to change temperature) and set a LOW
@@ -155,7 +191,7 @@ class GeminiProvider(Provider):
         """
         types = self._types
         kw = dict(system_instruction=system, response_mime_type="application/json", response_schema=schema)
-        kw["http_options"] = timeout_options(types, PHOTO_TIMEOUT_S if photo else TEXT_TIMEOUT_S)
+        kw["http_options"] = timeout_options(types, timeout or (PHOTO_TIMEOUT_S if photo else TEXT_TIMEOUT_S))
         gen3 = model.startswith(("gemini-3", "gemini-4"))
         if not gen3:
             kw["temperature"] = temperature
@@ -172,14 +208,19 @@ class GeminiProvider(Provider):
         contents.append(prompt)
         last: Exception | None = None
         order, waits = HEALTH.order(self.models), busy_waits()
+        budget = Budget(PHOTO_BUDGET_S if images else TEXT_BUDGET_S)
+        per_try = PHOTO_TIMEOUT_S if images else TEXT_TIMEOUT_S
         while True:
             busy: list[str] = []
             for model in order:
                 use_thinking = True
                 for _attempt in range(2):
+                    if not budget.allows():
+                        break             # out of time: stop asking more models
                     t0 = time.perf_counter()
                     try:
-                        cfg = self._config(model, system, schema, temperature, thinking=use_thinking, photo=bool(images))
+                        cfg = self._config(model, system, schema, temperature, thinking=use_thinking, photo=bool(images),
+                                           timeout=min(per_try, budget.left()))
                         resp = self.client.models.generate_content(model=model, contents=contents, config=cfg)
                         self.last_model = model
                         parsed = getattr(resp, "parsed", None)
@@ -196,10 +237,12 @@ class GeminiProvider(Provider):
                         if is_busy(e):
                             busy.append(model)
                         break
-            if not busy or not waits:
+            if not busy or not waits or not budget.allows(waits[0]):
                 break
             time.sleep(waits.pop(0))  # every model was busy or missing: wait a moment, then ask the busy ones again
             order = busy
+        if not budget.allows():
+            raise LLMUnavailable(f"Gemini: {out_of_time(last)}")
         raise LLMUnavailable(f"Gemini: {type(last).__name__}: {str(last)[:200]}")
 
 

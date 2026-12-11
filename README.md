@@ -84,6 +84,11 @@ in `.env`. Everything then stays on your laptop (it's slower, and handwriting re
   (`gemini-3.5-flash-lite`, `gemini-3.6-flash`, `gemini-3.8-flash`). A model that is missing or slower than 20 s (40 s for
   photos) is skipped at once, and every part of the app remembers it. When Google says a model is busy ("503 high demand"),
   the next model answers instead; if all of them are busy, the app waits 2 s, then 4 s, and tries again.
+  The model that answered last is asked first next time. One message never waits more than about 30 s for Google
+  (a photo, 60 s): after that the built-in rules helper answers, or the app says "AI is busy, try again".
+- Big phone photos are shrunk to 1600 px in the browser before upload (about 12 times smaller, and the GPS location never
+  leaves the phone), and the server reads big JPEGs at reduced size. That keeps a photo well inside the 512 MB memory of
+  Render's free plan (in testing, a full 12-megapixel photo went over it).
 - A photo is read straight away (no AI round trip to decide what to do). The medicine cards appear as soon as it is read;
   then one AI call writes the reply while a second one explains "why it was given", at the same time.
 - Medicine names in a question are looked up before the AI starts, so the card shows at once and the AI needs one round less.
@@ -111,7 +116,7 @@ in `.env`. Everything then stays on your laptop (it's slower, and handwriting re
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q                          # 124 tests: dose codes, identification, privacy, red flags, guardrails, web API, the agent
+pytest -q                          # 128 tests: dose codes, identification, privacy, red flags, guardrails, web API, the agent
 python eval/run_eval.py            # 10 scored test cases → eval/report.md (offline)
 python eval/run_eval.py --live     # same, but your AI really reads the sample photos (needs a key)
 ```
@@ -187,7 +192,7 @@ MedSahayak/
 ├── samples/               SYNTHETIC prescriptions + ground truth
 ├── scripts/               check_setup, prepare_medicine_db, make_samples, _kb_source
 ├── run.command            one-click start on a Mac (double-click, or `bash run.command`)
-├── tests/  eval/          124 tests (unit, API, agent with a scripted AI), 10-case evaluation
+├── tests/  eval/          128 tests (unit, API, agent with a scripted AI), 10-case evaluation
 └── docs/                  PLAN, RESPONSIBLE_AI, PITCH
 ```
 

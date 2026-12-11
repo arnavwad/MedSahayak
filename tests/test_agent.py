@@ -406,6 +406,78 @@ def test_busy_is_skipped_briefly_but_a_missing_model_for_good():
     assert not is_busy("404 NOT_FOUND") and not is_busy(TimeoutError("timed out"))
 
 
+def test_the_model_that_answered_last_is_asked_first():
+    from rxsaathi.llm import ModelHealth
+
+    h = ModelHealth()
+    models = ["m-first", "m-second", "m-third"]
+    assert h.order(models) == models
+    h.ok("m-second", 1.2)
+    assert h.order(models) == ["m-second", "m-first", "m-third"]   # no waiting on a struggling first model every time
+    h.failed("m-second", RuntimeError("503 UNAVAILABLE: high demand"))
+    assert h.order(models) == ["m-first", "m-third"]                # when it struggles, the others step in
+    assert h.report()["answered_last"] == "m-second"
+
+
+def test_a_slow_google_gets_a_quick_backup_answer_instead_of_a_long_wait(monkeypatch):
+    import time
+    import rxsaathi.llm as llm
+    from rxsaathi.llm import HEALTH
+
+    monkeypatch.setattr(llm, "CHAT_BUDGET_S", 0.5)    # stands in for 30 s
+    monkeypatch.setattr(llm, "MIN_TRY_S", 0.2)
+
+    class Hanging(FakeModels):
+        def generate_content(self, model, contents, config):
+            self.calls.append({"model": model})
+            time.sleep(0.35)
+            raise TimeoutError("504 DEADLINE_EXCEEDED: the request timed out")
+
+    agent = make_agent([])
+    agent._client.models = Hanging([])
+    agent.models = ["gemini-hang-a", "gemini-hang-b", "gemini-hang-c"]
+    try:
+        t0 = time.perf_counter()
+        ev = events(agent.run(Sessions().get("slow1"), "what is a generic medicine", "en"))
+        assert time.perf_counter() - t0 < 2
+        assert [c["model"] for c in agent._client.models.calls] == ["gemini-hang-a"]  # out of time: no more models
+        assert ev[-1]["by"] == "rules" and ev[-1]["text"]                             # the rules helper answered
+    finally:
+        for m in agent.models:
+            HEALTH.slow_until.pop(m, None)
+            HEALTH.errors.pop(m, None)
+
+
+def test_photo_reading_also_stops_at_its_time_limit_and_says_try_again(monkeypatch):
+    import time
+    import rxsaathi.llm as llm
+    from pydantic import BaseModel
+
+    monkeypatch.setattr(llm, "PHOTO_BUDGET_S", 0.5)   # stands in for 60 s
+    monkeypatch.setattr(llm, "MIN_TRY_S", 0.2)
+    calls = []
+
+    class Hanging:
+        def generate_content(self, model, contents, config):
+            calls.append(model)
+            time.sleep(0.35)
+            raise TimeoutError("504 DEADLINE_EXCEEDED")
+
+    class Out(BaseModel):
+        text: str = ""
+
+    p = llm.GeminiProvider("not-a-real-key", ["gm-a", "gm-b", "gm-c"])
+    p.client = type("C", (), {"models": Hanging()})()
+    try:
+        p.generate("system", "read this", Out, images=[b"not really a photo"])
+        raise AssertionError("it should have stopped")
+    except llm.LLMUnavailable as e:
+        assert calls == ["gm-a"] and llm.is_timeout(str(e))   # counts as "AI busy, try again", not "bad photo"
+    finally:
+        for m in ("gm-a", "gm-b", "gm-c"):
+            llm.HEALTH.slow_until.pop(m, None)
+            llm.HEALTH.errors.pop(m, None)
+
 def test_photo_failing_because_ai_is_busy_says_try_again_not_take_a_clearer_photo():
     img, fp = photo()
     agent = make_agent([])

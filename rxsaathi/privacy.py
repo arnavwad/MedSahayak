@@ -87,6 +87,11 @@ def file_sha256(path: str) -> str:
 def load_clean_image(src, max_side: int = 1600) -> Image.Image:
     """Open an image, apply camera rotation, drop ALL metadata (EXIF/GPS), shrink if huge."""
     img = Image.open(src) if not isinstance(src, Image.Image) else src
+    if getattr(img, "format", None) == "JPEG" and max(img.size) > max_side:
+        # Big camera JPEGs: let the decoder read them at 1/2, 1/4 or 1/8 size straight away (much less memory and
+        # time on a small server). The result is still at least max_side, then shrunk exactly as before.
+        s = max_side / max(img.size)
+        img.draft(None, (max(1, round(img.size[0] * s)), max(1, round(img.size[1] * s))))
     img = ImageOps.exif_transpose(img)
     img = img.convert("RGB")
     if max(img.size) > max_side:
