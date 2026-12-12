@@ -118,7 +118,7 @@ in `.env`. Everything then stays on your laptop (it's slower, and handwriting re
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q                          # 136 tests: dose codes, identification, privacy, red flags, guardrails, web API, the agent
+pytest -q                          # 137 tests: dose codes, identification, privacy, red flags, guardrails, web API, the agent
 python eval/run_eval.py            # 10 scored test cases → eval/report.md (offline)
 python eval/run_eval.py --live     # same, but your AI really reads the sample photos (needs a key)
 ```
@@ -194,7 +194,7 @@ MedSahayak/
 ├── samples/               SYNTHETIC prescriptions + ground truth
 ├── scripts/               check_setup, prepare_medicine_db, make_samples, _kb_source
 ├── run.command            one-click start on a Mac (double-click, or `bash run.command`)
-├── tests/  eval/          136 tests (unit, API, agent with a scripted AI), 10-case evaluation
+├── tests/  eval/          137 tests (unit, API, agent with a scripted AI), 10-case evaluation
 └── docs/                  PLAN, RESPONSIBLE_AI, PITCH
 ```
 

@@ -188,3 +188,28 @@ def test_side_effects_dropdown_offline_shows_the_checked_list():
     hi = client.post("/api/side_effects", json={"analysis": d["analysis"], "med_id": "m0", "lang": "hi"}).json()
     assert hi["checked"] and hi["in_english"]          # no AI here: the checked list stays in English, marked as such
     assert client.post("/api/side_effects", json={"analysis": d["analysis"], "med_id": "m9", "lang": "en"}).json()["ok"] is False
+
+
+
+def test_quick_facts_ask_again_for_an_ingredient_skipped_in_the_batch(monkeypatch, tmp_path):
+    from rxsaathi import llm, pipeline
+    from rxsaathi.schemas import QuickFact, QuickFacts
+
+    ok = dict(what_en="Enzyme that eases swelling", used_en="Swelling after an injury or surgery",
+              what_hi="सूजन कम करने वाला एंजाइम", used_hi="चोट या सर्जरी के बाद सूजन",
+              what_mr="सूज कमी करणारे एन्झाईम", used_mr="दुखापत किंवा शस्त्रक्रियेनंतरची सूज")
+    calls = []
+
+    def fake(providers, system, prompt, schema, images=None, temperature=0.1):
+        calls.append(prompt)
+        if len(calls) == 1:   # first batch: one answered under a capitalised key, one skipped
+            return QuickFacts(items=[QuickFact(key="Aceclofenac", **dict(ok, what_en="Painkiller (NSAID)")),
+                                     QuickFact(key="serratiopeptidase", known=False)]), "fake"
+        return QuickFacts(items=[QuickFact(key="serratiopeptidase", **ok)]), "fake"
+
+    monkeypatch.setattr(llm, "run_with_fallback", fake)
+    monkeypatch.setattr(pipeline, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(webapp.ENGINE, "providers", [object()])
+    out = webapp.ENGINE.quick_facts([("aceclofenac", "Aceclofenac"), ("serratiopeptidase", "Serratiopeptidase")])
+    assert out["aceclofenac"]["en"]["what"] == "Painkiller (NSAID)" and out["serratiopeptidase"]["en"]["what"].startswith("Enzyme")
+    assert len(calls) == 2 and "aceclofenac" not in calls[1]          # only the skipped one is asked again

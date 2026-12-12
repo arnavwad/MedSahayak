@@ -391,19 +391,24 @@ class Engine:
             cache = {}
         todo = [(k, n) for k, n in salts if k and k not in cache][:8]
         if todo and self.providers:
-            res, _ = run_with_fallback(self.providers, QUICK_FACTS_SYSTEM,
-                                       json.dumps([{"key": k, "name": n} for k, n in todo], ensure_ascii=False),
-                                       QuickFacts, temperature=0.1)
-            wanted = dict(todo)
-            for it in res.items:
-                if it.key not in wanted or not it.known:
-                    continue
-                entry = {lg: {"what": getattr(it, f"what_{lg}").strip()[:120], "used": getattr(it, f"used_{lg}").strip()[:260]}
-                         for lg in LANGS}
-                entry["en"]["used"] = tidy_used(entry["en"]["used"])   # it follows the label "Used for:" on screen
-                texts = [v for e in entry.values() for v in e.values()]
-                if all(texts) and all(agent_text_is_safe(x, set())[0] for x in texts):
-                    cache[it.key] = entry
+            for _round in range(2):   # an ingredient the AI skipped or got wrong in a batch is asked once more
+                ask = [(k, n) for k, n in todo if k not in cache]
+                if not ask:
+                    break
+                res, _ = run_with_fallback(self.providers, QUICK_FACTS_SYSTEM,
+                                           json.dumps([{"key": k, "name": n} for k, n in ask], ensure_ascii=False),
+                                           QuickFacts, temperature=0.1)
+                wanted = {k.lower(): k for k, _ in ask}
+                for it in res.items:
+                    key = wanted.get((it.key or "").strip().lower())   # "Serratiopeptidase" is "serratiopeptidase"
+                    if key is None or not it.known:
+                        continue
+                    entry = {lg: {"what": getattr(it, f"what_{lg}").strip()[:120], "used": getattr(it, f"used_{lg}").strip()[:260]}
+                             for lg in LANGS}
+                    entry["en"]["used"] = tidy_used(entry["en"]["used"])   # it follows the label "Used for:" on screen
+                    texts = [v for e in entry.values() for v in e.values()]
+                    if all(texts) and all(agent_text_is_safe(x, set())[0] for x in texts):
+                        cache[key] = entry
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
