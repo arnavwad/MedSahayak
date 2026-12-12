@@ -178,7 +178,7 @@ def test_quick_facts_are_checked_and_saved(monkeypatch, tmp_path):
     out = webapp.ENGINE.quick_facts([("cefixime", "Cefixime 200mg"), ("xyz", "Xyz")])
     assert list(out) == ["cefixime"] and out["cefixime"]["hi"]["what"] == "एंटीबायोटिक"   # the dose-giving one is dropped
     assert out["cefixime"]["en"]["used"].startswith("Bacterial infections")   # not "Used for: Used to treat ..."
-    assert (tmp_path / "runtime" / "ai_facts2.json").exists()
+    assert (tmp_path / "runtime" / "ai_facts3.json").exists()
 
 
 def test_side_effects_dropdown_offline_shows_the_checked_list():

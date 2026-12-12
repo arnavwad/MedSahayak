@@ -384,7 +384,7 @@ class Engine:
         from .safety import agent_text_is_safe
         from .schemas import QuickFacts
 
-        path = DATA_DIR / "runtime" / "ai_facts2.json"
+        path = DATA_DIR / "runtime" / "ai_facts3.json"
         try:
             cache = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -472,7 +472,16 @@ class Engine:
         if m is None:
             return {"ok": False, "checked": [], "ai": []}
         card = self._card(m, lang, None)
-        checked, in_english = list(card["side_effects"]), False
+        ident = Identification.from_dict(m["ident"])
+        checked, in_english = [], False
+        for fc in self.kb.facts_for(ident.salt_keys):
+            e = fc["entry"]
+            if e is None:
+                continue
+            name = KnowledgeBase.text(e, "names", "en")
+            # in a combination, say which ingredient a checked line is about ("Paracetamol: side effects are rare...")
+            checked += [f"{name}: {x}" if len(ident.salt_keys) > 1 else x for x in e.get("side_effects", [])]
+        checked = list(dict.fromkeys(checked))
         if checked and lang != "en":
             todo = [x for x in checked if (lang, x) not in self._se_tr]
             if todo and self.ai_ready:
@@ -485,7 +494,7 @@ class Engine:
                 checked = [self._se_tr[(lang, x)] for x in checked]
             else:
                 in_english = True
-        out = {"ok": True, "checked": checked, "in_english": in_english, "ai": []}
+        out = {"ok": True, "checked": checked, "in_english": in_english, "ai": [], "ai_for": card["missing"]}
         if card["missing_keys"] and self.ai_ready:
             try:
                 out["ai"] = self._ai_side_effects(m, card, lang)

@@ -145,7 +145,9 @@ If you do not recognise the medicine or its ingredients, set "known" to false an
 Return JSON: {"known", "side_effects"}."""
 
 QUICK_FACTS_SYSTEM = """You help a medicine app for families in India. For each medicine ingredient (salt) given, write:
-- what it is: the type of medicine, at most 8 words (e.g. "Antibiotic (cephalosporin)", "Anti-allergy medicine (antihistamine)"),
+- what it is: the type of medicine in everyday words a family understands, at most 8 words, with any technical name
+  in brackets (e.g. "Painkiller (NSAID)", "Antibiotic (cephalosporin)", "Anti-allergy medicine (antihistamine)",
+  "Enzyme that eases swelling"). Avoid medical jargon such as "proteolytic" or "non-steroidal anti-inflammatory drug".
 - what it is commonly used for: at most 22 words, plain everyday words. It is shown after the label "Used for:", so
   start with the conditions themselves (e.g. "Bacterial infections of the throat, ears, chest and urine"); never start
   with "Used" or "It is used".

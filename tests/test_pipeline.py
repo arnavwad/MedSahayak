@@ -136,7 +136,8 @@ def test_side_effects_for_a_combination_ask_the_ai_only_about_unchecked_ingredie
     a = eng.analyze_typed("Zerodol-SP")                    # aceclofenac + paracetamol + serratiopeptidase
     out = eng.side_effects_for(a, a["meds"][0]["med_id"], "en")
     assert out["checked"] and out["ai"] == ["Stomach pain", "Dizziness"]   # paracetamol: checked; the other two: AI
-    assert asked == [["Aceclofenac", "Serratiopeptidase"]]
+    assert asked == [["Aceclofenac", "Serratiopeptidase"]] and out["ai_for"] == ["Aceclofenac", "Serratiopeptidase"]
+    assert all(x.startswith("Paracetamol: ") for x in out["checked"])     # says which ingredient a checked line is about
 
 
 def test_checked_side_effects_come_in_hindi_or_stay_english_if_translation_fails(eng, monkeypatch):

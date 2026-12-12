@@ -233,6 +233,7 @@ Object.assign(T, {
   se_none: { en: 'No common side effects listed for this one.', hi: 'इसके आम दुष्प्रभाव सूची में नहीं हैं।', mr: 'याचे सामान्य दुष्परिणाम यादीत नाहीत.' },
   se_error: { en: 'Couldn’t get the side effects right now. Close and open this again in a minute.', hi: 'अभी दुष्प्रभाव नहीं मिल पाए। एक मिनट बाद इसे बंद करके फिर खोलें।', mr: 'आत्ता दुष्परिणाम मिळाले नाहीत. एका मिनिटाने हे बंद करून पुन्हा उघडा.' },
   se_ai_more: { en: 'More, from the AI:', hi: 'और, AI से:', mr: 'आणखी, AI कडून:' },
+  se_ai_for: { en: '{x}, from the AI:', hi: '{x}, AI से:', mr: '{x}, AI कडून:' },
   ja_code: { en: 'Drug code {c}: open the official list', hi: 'ड्रग कोड {c}: सरकारी सूची खोलें', mr: 'औषध कोड {c}: सरकारी यादी उघडा' },
   ja_code_how: { en: 'Tap: its name is copied and the official Jan Aushadhi list opens. Paste it in the search box there to see just this medicine (or search the code).', hi: 'दबाएँ: दवा का नाम कॉपी होगा और जन औषधि की सरकारी सूची खुलेगी। वहाँ सर्च बॉक्स में पेस्ट करें, सिर्फ़ यही दवा दिखेगी (या कोड से खोजें)।', mr: 'दाबा: औषधाचे नाव कॉपी होईल आणि जन औषधीची सरकारी यादी उघडेल. तिथे शोध चौकटीत पेस्ट करा, फक्त हेच औषध दिसेल (किंवा कोडने शोधा).' },
   facts_loading: { en: 'Getting a short summary…', hi: 'छोटा सारांश ला रहा हूँ…', mr: 'छोटा सारांश आणत आहे…' },
@@ -618,7 +619,7 @@ const state = {
   audioBtn: null,
   prefill: '',
   pending: null,                                    // 'lookup' | 'cheaper': what the next message is for
-  aiFacts: load('rx_aifacts2', {}),                 // short AI summaries for ingredients without checked facts
+  aiFacts: load('rx_aifacts3', {}),                 // short AI summaries for ingredients without checked facts
   gen: 0,                                           // which chat an answer belongs to (bumped by "New chat")
   ctrl: null,
   chatSaved: load('rx_chat_saved', [], sessionStorage), // history entries saved during THIS chat
@@ -723,7 +724,7 @@ async function fetchFacts(rid) {
   try {
     const d = await postJSON('/api/facts', { salts: salts.slice(0, 12) });
     Object.assign(state.aiFacts, d.facts || {});
-    keep('rx_aifacts2', state.aiFacts);
+    keep('rx_aifacts3', state.aiFacts);
   } catch { /* the card keeps the "no checked facts" line */ }
   salts.forEach((x) => factsAsked.add(x.key));
   state.messages.filter((m) => m.role === 'bot' && m.blocks.some((b) => b.rid === rid)).forEach(updateBot);
@@ -762,7 +763,7 @@ function seBody(key) {
   const checked = d.checked || [], ai = d.ai || [];
   if (!checked.length && !ai.length) return `<p class="med-msg">${t('se_none')}</p>`;
   return (checked.length ? ul(checked) + (d.in_english ? `<p class="note">${t('in_english')}</p>` : '') : '')
-    + (ai.length ? `${checked.length ? `<p class="se-more">${t('se_ai_more')}</p>` : ''}${ul(ai)}<p class="ai-label">${icon('sparkle')}<span>${t('ai_summary')}</span></p>` : '');
+    + (ai.length ? `${checked.length ? `<p class="se-more">${(d.ai_for || []).length ? esc(t('se_ai_for', { x: d.ai_for.join(', ') })) : t('se_ai_more')}</p>` : ''}${ul(ai)}<p class="ai-label">${icon('sparkle')}<span>${t('ai_summary')}</span></p>` : '');
 }
 const seBusy = new Set();
 async function loadSE(key) {
