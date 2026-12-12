@@ -282,6 +282,13 @@ def more(body: MoreIn):
     return ENGINE.explain_one(body.analysis, body.med_id, _lang(body.lang))
 
 
+@app.post("/api/side_effects")
+def side_effects(body: MoreIn):
+    """The side effects drop-down on a medicine card: checked side effects in the chosen language, plus a short AI
+    list (marked as AI on screen) for ingredients we have no checked facts for."""
+    return ENGINE.side_effects_for(body.analysis, body.med_id, _lang(body.lang))
+
+
 class AskIn(BaseModel):
     question: str = Field(max_length=500)
     analysis: dict | None = None

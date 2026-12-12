@@ -646,6 +646,18 @@ html[lang="hi"] .hero-title, html[lang="mr"] .hero-title { line-height: 1.22; ma
   background: var(--mint); }
 .chev svg { width: 18px; height: 18px; }
 .med.mini[open] .chev svg { transform: rotate(180deg); }
+.ai-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 8px 1px 6px; border-radius: 999px;
+  background: #e7eef8; color: var(--blue); font-size: 12.5px; font-weight: 700; line-height: 1.5; vertical-align: 3px; white-space: nowrap; }
+.ai-tag svg { width: 12px; height: 12px; }
+details.med-se { margin-top: 12px; border-top: 1px dashed var(--line); }
+details.med-se > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 0 0; font-size: 17px; font-weight: 700; color: var(--green-2); }
+details.med-se > summary::-webkit-details-marker { display: none; }
+details.med-se > summary .chev { width: 30px; height: 30px; }
+details.med-se[open] > summary .chev svg { transform: rotate(180deg); }
+.se-body ul { margin: 6px 0 4px; padding-left: 22px; }
+.se-body li { margin: 3px 0; }
+.se-more { margin: 10px 0 0; font-weight: 650; color: var(--ink-2); }
 .mini-more { padding: 8px 12px 12px; border-top: 1px dashed #c3cdc8; }
 .mini-more .med-salt { margin: 0 0 4px; font-size: 15px; }
 .mini-more .med-for { font-size: 15.5px; -webkit-line-clamp: unset; display: block; }

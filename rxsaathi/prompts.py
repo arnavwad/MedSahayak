@@ -146,7 +146,9 @@ Return JSON: {"known", "side_effects"}."""
 
 QUICK_FACTS_SYSTEM = """You help a medicine app for families in India. For each medicine ingredient (salt) given, write:
 - what it is: the type of medicine, at most 8 words (e.g. "Antibiotic (cephalosporin)", "Anti-allergy medicine (antihistamine)"),
-- what it is commonly used for: at most 22 words, plain everyday words.
+- what it is commonly used for: at most 22 words, plain everyday words. It is shown after the label "Used for:", so
+  start with the conditions themselves (e.g. "Bacterial infections of the throat, ears, chest and urine"); never start
+  with "Used" or "It is used".
 Write both in English, in Hindi (Devanagari) and in Marathi (Devanagari). Keep ingredient names in English letters.
 Rules: no doses, amounts, numbers of tablets or schedules; no brand names; no advice to start, stop or change a medicine.
 If you are not sure what an ingredient is, set "known" to false and leave its texts empty. Do not guess.

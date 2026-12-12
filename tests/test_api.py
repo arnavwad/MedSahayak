@@ -166,7 +166,7 @@ def test_quick_facts_are_checked_and_saved(monkeypatch, tmp_path):
 
     def fake(providers, system, prompt, schema, images=None, temperature=0.1):
         assert schema is QuickFacts and "no doses" in system.lower()
-        ok = dict(what_en="Antibiotic (cephalosporin)", used_en="Bacterial infections such as throat, ear and urine infections.",
+        ok = dict(what_en="Antibiotic (cephalosporin)", used_en="Used to treat bacterial infections such as throat, ear and urine infections.",
                   what_hi="एंटीबायोटिक", used_hi="गले, कान और पेशाब के बैक्टीरियल संक्रमण।",
                   what_mr="प्रतिजैविक", used_mr="घसा, कान आणि लघवीचे जिवाणू संसर्ग.")
         bad = dict(ok, used_en="Take 2 tablets a day for infections.")
@@ -177,4 +177,14 @@ def test_quick_facts_are_checked_and_saved(monkeypatch, tmp_path):
     monkeypatch.setattr(webapp.ENGINE, "providers", [object()])
     out = webapp.ENGINE.quick_facts([("cefixime", "Cefixime 200mg"), ("xyz", "Xyz")])
     assert list(out) == ["cefixime"] and out["cefixime"]["hi"]["what"] == "एंटीबायोटिक"   # the dose-giving one is dropped
-    assert (tmp_path / "runtime" / "ai_facts.json").exists()
+    assert out["cefixime"]["en"]["used"].startswith("Bacterial infections")   # not "Used for: Used to treat ..."
+    assert (tmp_path / "runtime" / "ai_facts2.json").exists()
+
+
+def test_side_effects_dropdown_offline_shows_the_checked_list():
+    d = client.post("/api/lookup", json={"q": "Dolo 650"}).json()
+    se = client.post("/api/side_effects", json={"analysis": d["analysis"], "med_id": "m0", "lang": "en"}).json()
+    assert se["ok"] and se["checked"] and se["ai"] == [] and not se["in_english"]
+    hi = client.post("/api/side_effects", json={"analysis": d["analysis"], "med_id": "m0", "lang": "hi"}).json()
+    assert hi["checked"] and hi["in_english"]          # no AI here: the checked list stays in English, marked as such
+    assert client.post("/api/side_effects", json={"analysis": d["analysis"], "med_id": "m9", "lang": "en"}).json()["ok"] is False

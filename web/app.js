@@ -56,7 +56,7 @@ const T = {
   not_found: { en: 'We could not find this name in our list of Indian medicines. Please show the strip to your pharmacist.', hi: 'यह नाम हमारी भारतीय दवाओं की सूची में नहीं मिला। कृपया पत्ता अपने फ़ार्मासिस्ट को दिखाएँ।', mr: 'हे नाव आमच्या भारतीय औषधांच्या यादीत सापडले नाही. कृपया स्ट्रिप तुमच्या फार्मासिस्टला दाखवा.' },
   unclear: { en: 'This line could not be read clearly. Please ask your pharmacist.', hi: 'यह लाइन साफ़ पढ़ी नहीं जा सकी। कृपया अपने फ़ार्मासिस्ट से पूछें।', mr: 'ही ओळ स्पष्ट वाचता आली नाही. कृपया तुमच्या फार्मासिस्टला विचारा.' },
   possible: { en: 'Possible reading (not confirmed)', hi: 'संभावित नाम (पक्का नहीं)', mr: 'संभाव्य नाव (खात्री नाही)' },
-  no_kb: { en: 'Ask your pharmacist what this medicine is for.', hi: 'यह दवा किस लिए है, फ़ार्मासिस्ट से पूछें।', mr: 'हे औषध कशासाठी आहे, ते फार्मासिस्टला विचारा.' },
+  no_kb: { en: 'No summary for this one yet.', hi: 'इसका सारांश अभी नहीं है।', mr: 'याचा सारांश अजून नाही.' },
   slot_morning: { en: 'Morning', hi: 'सुबह', mr: 'सकाळ' },
   slot_afternoon: { en: 'Afternoon', hi: 'दोपहर', mr: 'दुपार' },
   slot_evening: { en: 'Evening', hi: 'शाम', mr: 'संध्याकाळ' },
@@ -226,7 +226,13 @@ Object.assign(T, {
   pill_green: { en: 'Exact', hi: 'बिल्कुल वही', mr: 'नेमके तेच' },
   pill_yellow: { en: 'Ask chemist', hi: 'केमिस्ट से पूछें', mr: 'केमिस्टला विचारा' },
   pill_red: { en: 'Not listed', hi: 'सूची में नहीं', mr: 'यादीत नाही' },
-  ai_summary: { en: 'AI summary: please confirm with your pharmacist.', hi: 'AI सारांश: कृपया फ़ार्मासिस्ट से पुष्टि करें।', mr: 'AI सारांश: कृपया फार्मासिस्टकडून खात्री करा.' },
+  ai_summary: { en: 'AI summary', hi: 'AI सारांश', mr: 'AI सारांश' },
+  ai_tag: { en: 'AI', hi: 'AI', mr: 'AI' },
+  se_title: { en: 'Side effects', hi: 'दुष्प्रभाव', mr: 'दुष्परिणाम' },
+  se_loading: { en: 'Getting the side effects…', hi: 'दुष्प्रभाव ला रहा हूँ…', mr: 'दुष्परिणाम आणत आहे…' },
+  se_none: { en: 'No common side effects listed for this one.', hi: 'इसके आम दुष्प्रभाव सूची में नहीं हैं।', mr: 'याचे सामान्य दुष्परिणाम यादीत नाहीत.' },
+  se_error: { en: 'Couldn’t get the side effects right now. Close and open this again in a minute.', hi: 'अभी दुष्प्रभाव नहीं मिल पाए। एक मिनट बाद इसे बंद करके फिर खोलें।', mr: 'आत्ता दुष्परिणाम मिळाले नाहीत. एका मिनिटाने हे बंद करून पुन्हा उघडा.' },
+  se_ai_more: { en: 'More, from the AI:', hi: 'और, AI से:', mr: 'आणखी, AI कडून:' },
   ja_code: { en: 'Drug code {c}: open the official list', hi: 'ड्रग कोड {c}: सरकारी सूची खोलें', mr: 'औषध कोड {c}: सरकारी यादी उघडा' },
   ja_code_how: { en: 'Tap: its name is copied and the official Jan Aushadhi list opens. Paste it in the search box there to see just this medicine (or search the code).', hi: 'दबाएँ: दवा का नाम कॉपी होगा और जन औषधि की सरकारी सूची खुलेगी। वहाँ सर्च बॉक्स में पेस्ट करें, सिर्फ़ यही दवा दिखेगी (या कोड से खोजें)।', mr: 'दाबा: औषधाचे नाव कॉपी होईल आणि जन औषधीची सरकारी यादी उघडेल. तिथे शोध चौकटीत पेस्ट करा, फक्त हेच औषध दिसेल (किंवा कोडने शोधा).' },
   facts_loading: { en: 'Getting a short summary…', hi: 'छोटा सारांश ला रहा हूँ…', mr: 'छोटा सारांश आणत आहे…' },
@@ -595,6 +601,7 @@ function reportText(rep) {
 
 /* ------------------------------------------------------------------ state */
 const state = {
+  se: {},                                          // side effects per card and language, for the drop-down
   lang: load('rx_lang', 'en'),
   status: null,
   sid: load('rx_sid', null, sessionStorage) || newSid(),
@@ -611,7 +618,7 @@ const state = {
   audioBtn: null,
   prefill: '',
   pending: null,                                    // 'lookup' | 'cheaper': what the next message is for
-  aiFacts: load('rx_aifacts', {}),                 // short AI summaries for ingredients without checked facts
+  aiFacts: load('rx_aifacts2', {}),                 // short AI summaries for ingredients without checked facts
   gen: 0,                                           // which chat an answer belongs to (bumped by "New chat")
   ctrl: null,
   chatSaved: load('rx_chat_saved', [], sessionStorage), // history entries saved during THIS chat
@@ -682,14 +689,23 @@ function md(text) {
 }
 
 /* ------------------------------------------------------------------ medicine card inside the chat */
-/* medicines outside our checked fact sheets: a short, labelled AI summary instead of "no information" */
-function aiFactsFor(c) {
-  const keys = c.salt_keys || [];
-  if (!keys.length || !keys.every((k) => state.aiFacts[k])) return null;
-  const f = keys.map((k) => state.aiFacts[k][state.lang] || state.aiFacts[k].en);
-  if (f.length === 1) return { what: f[0].what, used: f[0].used };
-  const nm = (i) => (c.contains[i] || keys[i]);
-  return { what: f.map((x, i) => `${nm(i)}: ${x.what}`).join('; '), used: f.map((x, i) => `${nm(i)}: ${x.used}`).join(' ') };
+/* ingredients without checked facts (all of them for an unchecked medicine, some for a combination) */
+function missingOf(c) {
+  if (c.missing_keys) return { keys: c.missing_keys, names: c.missing || [] };
+  return c.what_it_is.length ? { keys: [], names: [] } : { keys: c.salt_keys || [], names: c.contains || [] };
+}
+const aiTag = () => `<span class="ai-tag" title="${esc(t('ai_summary'))}">${icon('sparkle')}${t('ai_tag')}</span>`;
+/* what each ingredient is and what it is for: checked facts first, then a short AI summary for the others */
+function summaryRows(c) {
+  const rows = c.what_it_is.map(([nm, cls], i) => ({ nm, what: cls, used: (c.used_for[i] || [])[1] || '', ai: false }));
+  const { keys, names } = missingOf(c);
+  let waiting = false;
+  keys.forEach((k, i) => {
+    const f = state.aiFacts[k];
+    if (f) { const x = f[state.lang] || f.en; rows.push({ nm: names[i] || k, what: x.what, used: x.used, ai: true }); }
+    else if (state.status && state.status.ai && factsAsked.has(k)) waiting = true;
+  });
+  return { rows, waiting };
 }
 const factsAsked = new Set();
 async function fetchFacts(rid) {
@@ -697,16 +713,17 @@ async function fetchFacts(rid) {
   if (!r || !(state.status && state.status.ai)) return;
   const salts = [];
   for (const c of r.views.en.cards) {
-    if (!['brand', 'generic', 'ambiguous'].includes(c.status) || c.what_it_is.length) continue;
-    (c.salt_keys || []).forEach((k, i) => {
-      if (!state.aiFacts[k] && !factsAsked.has(k)) { factsAsked.add(k); salts.push({ key: k, name: c.contains[i] || k }); }
+    if (!['brand', 'generic', 'ambiguous'].includes(c.status)) continue;
+    const { keys, names } = missingOf(c);
+    keys.forEach((k, i) => {
+      if (!state.aiFacts[k] && !factsAsked.has(k)) { factsAsked.add(k); salts.push({ key: k, name: names[i] || k }); }
     });
   }
   if (!salts.length) return;
   try {
     const d = await postJSON('/api/facts', { salts: salts.slice(0, 12) });
     Object.assign(state.aiFacts, d.facts || {});
-    keep('rx_aifacts', state.aiFacts);
+    keep('rx_aifacts2', state.aiFacts);
   } catch { /* the card keeps the "no checked facts" line */ }
   salts.forEach((x) => factsAsked.add(x.key));
   state.messages.filter((m) => m.role === 'bot' && m.blocks.some((b) => b.rid === rid)).forEach(updateBot);
@@ -718,13 +735,63 @@ function whyItem(rid, c) {
   return w.items.find((i) => i.med_id === c.med_id || (i.ref && i.ref.endsWith(':' + c.med_id)) || i.title === c.title) || null;
 }
 
-function factsHtml(c) {
-  const af = aiFactsFor(c);
-  if (af) return `<p class="med-what">${esc(af.what)}</p><p class="med-for"><b>${t('used_for')}:</b> ${esc(af.used)}</p>
-    <p class="ai-label">${icon('sparkle')}<span>${t('ai_summary')}</span></p>`;
-  const waiting = state.status && state.status.ai && (c.salt_keys || []).some((k) => factsAsked.has(k) && !state.aiFacts[k]);
-  return waiting ? `<p class="med-msg wait"><span class="spin"></span>${t('facts_loading')}</p>` : `<p class="med-msg">${t('no_kb')}</p>`;
+function summaryHtml(c) {
+  const { rows, waiting } = summaryRows(c);
+  const wait = waiting ? `<p class="med-msg wait"><span class="spin"></span>${t('facts_loading')}</p>` : '';
+  if (!rows.length) return wait || `<p class="med-msg">${t('no_kb')}</p>`;
+  const one = rows.length === 1;
+  const what = rows.map((r) => `<span>${one ? '' : `${esc(r.nm)}: `}${esc(r.what)}${r.ai ? aiTag() : ''}</span>`).join('');
+  const used = rows.filter((r) => r.used).map((r) => (one ? `<b>${t('used_for')}:</b> ${esc(r.used)}` : `<b>${esc(r.nm)}:</b> ${esc(r.used)}`)).join(' ');
+  return `<p class="med-what">${what}</p>${used ? `<p class="med-for">${used}</p>` : ''}${wait}`;
 }
+
+/* side effects drop-down on each medicine card: checked ones in the chosen language, plus a short AI list (marked AI)
+   for ingredients without checked facts. Loaded the first time it is opened, then kept. */
+const seOpen = new Set();
+function seDrop(rid, c) {
+  const key = `${rid}|${c.med_id}`;
+  const open = seOpen.has(key);
+  return `<details class="med-se" data-se="${esc(key)}"${open ? ' open' : ''}><summary>${t('se_title')}<span class="chev" aria-hidden="true">${icon('down')}</span></summary>
+    <div class="se-body">${open ? seBody(key) : ''}</div></details>`;
+}
+function seBody(key) {
+  const d = state.se[`${key}|${state.lang}`];
+  if (!d) return `<p class="med-msg wait"><span class="spin"></span>${t('se_loading')}</p>`;
+  if (d.failed) return `<p class="med-msg">${t('se_error')}</p>`;
+  const ul = (arr) => `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const checked = d.checked || [], ai = d.ai || [];
+  if (!checked.length && !ai.length) return `<p class="med-msg">${t('se_none')}</p>`;
+  return (checked.length ? ul(checked) + (d.in_english ? `<p class="note">${t('in_english')}</p>` : '') : '')
+    + (ai.length ? `${checked.length ? `<p class="se-more">${t('se_ai_more')}</p>` : ''}${ul(ai)}<p class="ai-label">${icon('sparkle')}<span>${t('ai_summary')}</span></p>` : '');
+}
+const seBusy = new Set();
+async function loadSE(key) {
+  const lang = state.lang, lk = `${key}|${lang}`;
+  const cached = state.se[lk];
+  if ((cached && !cached.failed) || seBusy.has(lk)) return;
+  const [rid, medId] = key.split('|');
+  const r = state.results[rid];
+  if (!r) return;
+  seBusy.add(lk);
+  let d;
+  try {
+    d = await postJSON('/api/side_effects', { analysis: r.analysis, med_id: medId, lang });
+    if (d.error && !(d.checked || []).length && !(d.ai || []).length) d = { failed: true };
+  } catch { d = { failed: true }; }
+  seBusy.delete(lk);
+  state.se[lk] = d;                     // a failed answer is asked again the next time it is opened
+  if (state.lang === lang) $$(`details.med-se[data-se="${CSS.escape(key)}"] .se-body`).forEach((b) => { b.innerHTML = seBody(key); });
+}
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!d.classList || !d.classList.contains('med-se')) return;
+  const key = d.dataset.se;
+  if (!d.open) { seOpen.delete(key); return; }
+  seOpen.add(key);
+  d.querySelector('.se-body').innerHTML = seBody(key);
+  loadSE(key);
+}, true);                               // "toggle" does not bubble, so listen while it travels down
+function syncSE() { seOpen.forEach((key) => loadSE(key)); }
 
 function medCard(c, rid, kind, compact) {
   const words = doseWords(c.dose);
@@ -744,7 +811,7 @@ function medCard(c, rid, kind, compact) {
   const body = notFound
     ? `<p class="med-msg">${t('not_found')}</p>`
     : `<p class="med-salt">${esc(c.contains.join(' + '))}</p>
-       ${c.what_it_is.length ? `<p class="med-what">${whatLines(c)}</p><p class="med-for">${usedShort(c)}</p>` : factsHtml(c)}`;
+       ${summaryHtml(c)}`;
   const wAll = whyFor(rid);
   const wi0 = notFound ? null : whyItem(rid, c);
   // a rule-written "likely" reason only repeats "Used for", so show the line when it adds something
@@ -764,7 +831,7 @@ function medCard(c, rid, kind, compact) {
         ${c.what_it_is.length ? `<p class="med-for">${usedShort(c)}</p>` : ''}${why}${more ? `<div class="mini-btns">${more}</div>` : ''}</div></details>`;
   }
   return `<article class="med"><div class="med-body">
-      <div class="med-top"><h3 class="med-name">${esc(c.title)}</h3>${matchChip(c)}</div>${body}${why}</div>${foot}</article>`;
+      <div class="med-top"><h3 class="med-name">${esc(c.title)}</h3>${matchChip(c)}</div>${body}${why}${notFound ? '' : seDrop(rid, c)}</div>${foot}</article>`;
 }
 
 function whyFor(rid) {
@@ -1122,6 +1189,7 @@ function updateBot(m) {
   if (!el) return;
   el.outerHTML = botHtml(m);
   fitSpace();
+  syncSE();
 }
 
 function mountChat() {
@@ -1558,8 +1626,7 @@ function speechFor(cards, alerts, kind, compact) {
     if (c.status === 'unclear') { parts.push(t('unclear')); continue; }
     const line = [c.title + '.'];
     for (const [nm, cls] of c.what_it_is) line.push(`${nm}: ${cls}.`);
-    const af = !c.what_it_is.length ? aiFactsFor(c) : null;
-    if (af) line.push(`${af.what}. ${af.used}`);
+    for (const r of summaryRows(c).rows.filter((x) => x.ai)) line.push(`${r.nm}: ${r.what}. ${r.used}`);
     if (!compact) for (const [, uf] of c.used_for) line.push(uf);   // short rows show "what it is"; reading follows the screen
     if (c.how_to_take && kind === 'prescription') line.push(c.how_to_take);
     parts.push(line.join(' '));
@@ -1621,11 +1688,12 @@ function detailPage(rid, medId) {
     </header>
     <div id="simple"></div>`;
   if (c.status === 'not_found' || !c.contains.length) html += sec('', '', `<p class="big-text">${t('not_found')}</p>`);
-  if (c.what_it_is.length) {
-    html += sec('', t('sec_what'), `<p class="big-text">${c.what_it_is.length === 1 ? esc(c.what_it_is[0][1]) : c.what_it_is.map(([nm, cls]) => `${esc(nm)}: ${esc(cls)}`).join('<br>')}</p>`);
-  } else if (aiFactsFor(c)) {
-    const af = aiFactsFor(c);
-    html += sec('', t('sec_what'), `<p class="big-text">${esc(af.what)}</p><p>${esc(af.used)}</p><p class="ai-label">${icon('sparkle')}<span>${t('ai_summary')}</span></p>`);
+  const sr = summaryRows(c);
+  if (sr.rows.length) {
+    const one = sr.rows.length === 1;
+    const aiUsed = sr.rows.filter((r) => r.ai && r.used);
+    html += sec('', t('sec_what'), `<p class="big-text">${sr.rows.map((r) => `${one ? '' : `${esc(r.nm)}: `}${esc(r.what)}${r.ai ? aiTag() : ''}`).join('<br>')}</p>
+      ${aiUsed.length ? `<p><b>${t('used_for')}:</b> ${aiUsed.map((r) => (one ? esc(r.used) : `${esc(r.nm)}: ${esc(r.used)}`)).join(' ')}</p>` : ''}`);
   } else if (c.missing.length) {
     html += sec('', t('sec_what'), `<p>${t('no_kb')}</p>`);
   }
@@ -1781,6 +1849,7 @@ function render(keepScroll) {
   app.innerHTML = view(a, b);
   footer(page || '');
   if (mount) mount(a, b);
+  syncSE();
   if ((!keepScroll && page !== '') || (page === '' && !state.messages.length)) window.scrollTo(0, 0);
 }
 

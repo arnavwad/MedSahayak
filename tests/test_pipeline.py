@@ -116,3 +116,56 @@ def test_schedules_written_in_words_are_caught():
         assert gives_schedule(text), text
     for text in ("Get medical help at once if your face swells", "Diarrhoea", "पेट खराब होना"):
         assert not gives_schedule(text), text
+
+
+def test_side_effects_for_a_combination_ask_the_ai_only_about_unchecked_ingredients(eng, monkeypatch, tmp_path):
+    import json
+    from rxsaathi import llm, pipeline
+    from rxsaathi.schemas import MedOverview
+
+    asked = []
+
+    def fake(providers, system, prompt, schema, images=None, temperature=0.1):
+        assert schema is MedOverview
+        asked.append(json.loads(prompt)["ingredients"])
+        return MedOverview(side_effects=["Stomach pain", "Dizziness"]), "fake"
+
+    monkeypatch.setattr(llm, "run_with_fallback", fake)
+    monkeypatch.setattr(pipeline, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(eng, "providers", [object()])
+    a = eng.analyze_typed("Zerodol-SP")                    # aceclofenac + paracetamol + serratiopeptidase
+    out = eng.side_effects_for(a, a["meds"][0]["med_id"], "en")
+    assert out["checked"] and out["ai"] == ["Stomach pain", "Dizziness"]   # paracetamol: checked; the other two: AI
+    assert asked == [["Aceclofenac", "Serratiopeptidase"]]
+
+
+def test_checked_side_effects_come_in_hindi_or_stay_english_if_translation_fails(eng, monkeypatch):
+    import json
+    from rxsaathi import llm
+    from rxsaathi.llm import LLMUnavailable
+    from rxsaathi.schemas import Translations
+
+    def fake(providers, system, prompt, schema, images=None, temperature=0.1):
+        assert schema is Translations and "Hindi" in system
+        return Translations(items=[{"id": x["id"], "text": "हिंदी: " + x["text"]} for x in json.loads(prompt)]), "fake"
+
+    def down(*a, **k):
+        raise LLMUnavailable("busy")
+
+    monkeypatch.setattr(eng, "providers", [object()])
+    monkeypatch.setattr(eng, "_se_tr", {})
+    monkeypatch.setattr(llm, "run_with_fallback", fake)
+    a = eng.analyze_typed("Dolo 650")
+    out = eng.side_effects_for(a, a["meds"][0]["med_id"], "hi")
+    assert out["checked"] and all(x.startswith("हिंदी: ") for x in out["checked"]) and not out["in_english"]
+    monkeypatch.setattr(llm, "run_with_fallback", down)
+    out = eng.side_effects_for(a, a["meds"][0]["med_id"], "mr")
+    assert out["checked"] and out["in_english"] and not out["checked"][0].startswith("हिंदी")
+
+
+def test_used_for_text_does_not_repeat_the_label():
+    from rxsaathi.pipeline import tidy_used
+
+    assert tidy_used("Used to treat bacterial infections of the throat.") == "Bacterial infections of the throat."
+    assert tidy_used("It is commonly used for pain and swelling.") == "Pain and swelling."
+    assert tidy_used("Bacterial infections") == "Bacterial infections"

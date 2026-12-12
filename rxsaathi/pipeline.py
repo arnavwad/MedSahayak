@@ -35,6 +35,14 @@ from .sig import Schedule, parse_sig
 
 IST = timezone(timedelta(hours=5, minutes=30))
 LANG_NAME = {"en": "English", "hi": "Hindi", "mr": "Marathi"}
+_USED_PREFIX = re.compile(r"^\s*(?:it\s+is\s+|this\s+is\s+)?(?:commonly\s+|mainly\s+|generally\s+|often\s+)?used\s+"
+                          r"(?:to\s+treat|for\s+treating|for|in|to)\s+", re.I)
+
+
+def tidy_used(text: str) -> str:
+    """'Used to treat bacterial infections' -> 'Bacterial infections': the screen already says "Used for:"."""
+    rest = _USED_PREFIX.sub("", text or "").strip()
+    return rest[:1].upper() + rest[1:] if rest else (text or "").strip()
 
 # "Why was it given?" wording used when the AI is off (rules only)
 WHY_TXT = {
@@ -71,6 +79,7 @@ class Engine:
         self.db = db or get_db()
         self.kb = kb or get_kb()
         self.providers = build_providers(self.settings) if providers is None else providers
+        self._se_tr: dict[tuple[str, str], str] = {}   # checked side effects already put into Hindi / Marathi
 
     @property
     def ai_ready(self) -> bool:
@@ -284,7 +293,7 @@ class Engine:
             "salt_keys": ident.salt_keys, "notes": [n for n in ident.notes if n != "combo"],
             "combo": "combo" in ident.notes, "alternatives": ident.alternatives,
             "what_it_is": [], "used_for": [], "used_for_en": "", "key_warnings": [], "tips": [], "precautions": [],
-            "side_effects": [], "get_help": [], "sources": [], "missing": [], "fda": [], "facts": [],
+            "side_effects": [], "get_help": [], "sources": [], "missing": [], "missing_keys": [], "fda": [], "facts": [],
             "how_to_take": schedule_text(sched, lang) if sched else (t("unclear", lang) if m.get("unclear") else ""),
             "how_to_take_en": schedule_text(sched, "en") if sched else "",
             "chips": schedule_chips(sched),
@@ -305,6 +314,7 @@ class Engine:
                 salt = fc["covers"][0]
                 name = next((i.name for i in ident.ingredients if i.key == salt), salt.title())
                 card["missing"].append(name)
+                card["missing_keys"].append(salt)
                 if self.settings.enable_openfda and fetch_fda:
                     lab = fetch_openfda_label(salt)
                     if lab and lab.get("indications"):
@@ -374,7 +384,7 @@ class Engine:
         from .safety import agent_text_is_safe
         from .schemas import QuickFacts
 
-        path = DATA_DIR / "runtime" / "ai_facts.json"
+        path = DATA_DIR / "runtime" / "ai_facts2.json"
         try:
             cache = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -390,6 +400,7 @@ class Engine:
                     continue
                 entry = {lg: {"what": getattr(it, f"what_{lg}").strip()[:120], "used": getattr(it, f"used_{lg}").strip()[:260]}
                          for lg in LANGS}
+                entry["en"]["used"] = tidy_used(entry["en"]["used"])   # it follows the label "Used for:" on screen
                 texts = [v for e in entry.values() for v in e.values()]
                 if all(texts) and all(agent_text_is_safe(x, set())[0] for x in texts):
                     cache[it.key] = entry
@@ -401,9 +412,9 @@ class Engine:
         return {k: cache[k] for k, _ in salts if k in cache}
 
     def ai_overview(self, title: str, names: list[str], keys: list[str], lang: str, allowed: set[str] | None = None) -> dict | None:
-        """Common side effects, from the AI, for a medicine we have no checked facts for, in the chosen language. The
-        page labels them "AI summary, confirm with your pharmacist". Any line with a dose, an amount, how often to take
-        it or "stop/skip/change" advice is dropped, and good answers are saved on this computer for next time."""
+        """Common side effects, from the AI, for ingredients we have no checked facts for, in the chosen language. The
+        screen marks them as AI. Any line with a dose, an amount, how often to take it or "stop/skip/change" advice is
+        dropped, and good answers are saved on this computer for next time."""
         from .llm import run_with_fallback
         from .prompts import MED_OVERVIEW_SYSTEM
         from .safety import agent_text_is_safe, gives_schedule
@@ -439,6 +450,47 @@ class Engine:
             path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
         except OSError:
             pass
+        return out
+
+    def _ai_side_effects(self, m: dict, card: dict, lang: str) -> list[str]:
+        """AI side effects for the ingredients we have no checked facts for (all of them for an unchecked medicine), so
+        they add to the checked list instead of repeating it."""
+        keys, names = card["missing_keys"], card["missing"]
+        if not keys or not self.ai_ready:
+            return []
+        whole = len(keys) == len(Identification.from_dict(m["ident"]).salt_keys)
+        allowed = numbers_in_text(" ".join([card["title"], *card["contains"]]))
+        ov = self.ai_overview(card["title"] if whole else " + ".join(names), names, keys, lang, allowed)
+        return ov["side_effects"] if ov else []
+
+    def side_effects_for(self, analysis: dict, med_id: str, lang: str) -> dict:
+        """The side effects drop-down on a medicine card: the checked side effects (put into Hindi or Marathi by the AI,
+        and a translation that changes a number is dropped) plus, for ingredients without checked facts, a short AI
+        list in the chosen language."""
+        lang = lang if lang in LANGS else "en"
+        m = next((x for x in analysis.get("meds", []) if x.get("med_id") == med_id), None)
+        if m is None:
+            return {"ok": False, "checked": [], "ai": []}
+        card = self._card(m, lang, None)
+        checked, in_english = list(card["side_effects"]), False
+        if checked and lang != "en":
+            todo = [x for x in checked if (lang, x) not in self._se_tr]
+            if todo and self.ai_ready:
+                try:
+                    got = {r["id"]: r["text"] for r in self.translate([(str(i), x) for i, x in enumerate(todo)], lang)}
+                    self._se_tr.update({(lang, x): got[str(i)] for i, x in enumerate(todo) if str(i) in got})
+                except LLMUnavailable:
+                    pass
+            if all((lang, x) in self._se_tr for x in checked):
+                checked = [self._se_tr[(lang, x)] for x in checked]
+            else:
+                in_english = True
+        out = {"ok": True, "checked": checked, "in_english": in_english, "ai": []}
+        if card["missing_keys"] and self.ai_ready:
+            try:
+                out["ai"] = self._ai_side_effects(m, card, lang)
+            except LLMUnavailable as e:
+                out["error"] = str(e)[:200]
         return out
 
     def translate(self, items: list[tuple[str, str]], lang: str) -> list[dict]:
@@ -484,16 +536,13 @@ class Engine:
         card = self._card(m, lang, analysis.get("diagnosis"), fetch_fda=True)
         out = {"ok": True, "ai": False, "fda": card.get("fda", []), "sources": card.get("sources", []),
                "missing": card.get("missing", [])}
-        if self.ai_ready and card["missing"]:
-            # no checked facts for (part of) this medicine: its common side effects, clearly labelled as AI
-            ident = Identification.from_dict(m["ident"])
-            allowed = numbers_in_text(" ".join([card["title"], *card["contains"]]))
+        if self.ai_ready and card["missing_keys"]:
             try:
-                overview = self.ai_overview(card["title"], [i.name for i in ident.ingredients], ident.salt_keys, lang, allowed)
+                se = self._ai_side_effects(m, card, lang)
             except LLMUnavailable as e:
-                overview, out["error"] = None, str(e)[:200]
-            if overview:
-                out["overview"] = overview
+                se, out["error"] = [], str(e)[:200]
+            if se:
+                out["overview"] = {"side_effects": se}
         if not self.ai_ready or not card["facts"]:
             return out
         meta = {"used": False, "provider": None, "rejected": []}
